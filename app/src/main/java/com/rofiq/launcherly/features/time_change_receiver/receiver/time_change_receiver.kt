@@ -1,3 +1,5 @@
+package com.rofiq.launcherly.features.time_change_receiver.receiver
+
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent

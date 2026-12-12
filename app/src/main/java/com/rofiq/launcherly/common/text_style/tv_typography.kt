@@ -1,37 +1,161 @@
 package com.rofiq.launcherly.common.text_style
 
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Typography
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
+import androidx.compose.runtime.Immutable
+import androidx.compose.runtime.ReadOnlyComposable
+import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.text.ExperimentalTextApi
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontVariation
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.sp
 import com.rofiq.launcherly.R
+import com.rofiq.launcherly.features.home_layout.model.LauncherThemeStyle
 
-object TVTypography {
-    val HeaderLarge = TextStyle(
-        fontFamily = FontFamily(Font(R.font.roboto_regular)),
+val RobotoFontFamily: FontFamily = FontFamily(
+    Font(R.font.roboto_regular),
+)
+
+@OptIn(ExperimentalTextApi::class)
+val OneUiSansFontFamily: FontFamily = FontFamily(
+    listOf(
+        FontWeight.Thin,
+        FontWeight.ExtraLight,
+        FontWeight.Light,
+        FontWeight.Normal,
+        FontWeight.Medium,
+        FontWeight.SemiBold,
+        FontWeight.Bold,
+        FontWeight.ExtraBold,
+        FontWeight.Black,
+    ).map { weight ->
+        Font(
+            resId = R.font.one_ui_sans_vf,
+            weight = weight,
+            variationSettings = FontVariation.Settings(FontVariation.weight(weight.weight)),
+        )
+    },
+)
+
+@Immutable
+data class TvTypographyTokens(
+    val headerLarge: TextStyle,
+    val bodyLarge: TextStyle,
+    val bodyRegular: TextStyle,
+    val bodySmall: TextStyle,
+)
+
+private fun buildTvTypographyTokens(fontFamily: FontFamily): TvTypographyTokens = TvTypographyTokens(
+    headerLarge = TextStyle(
+        fontFamily = fontFamily,
         fontSize = 28.sp,
         fontWeight = FontWeight.Normal,
         letterSpacing = 0.sp,
-    )
-    val BodyLarge = TextStyle(
-        fontFamily = FontFamily(Font(R.font.roboto_regular)),
+    ),
+    bodyLarge = TextStyle(
+        fontFamily = fontFamily,
         fontSize = 16.sp,
         fontWeight = FontWeight.Normal,
         letterSpacing = 0.15.sp,
-    )
-
-    val BodyRegular = TextStyle(
-        fontFamily = FontFamily(Font(R.font.roboto_regular)),
+    ),
+    bodyRegular = TextStyle(
+        fontFamily = fontFamily,
         fontSize = 14.sp,
         fontWeight = FontWeight.Normal,
         letterSpacing = 0.15.sp,
-    )
-
-    val BodySmall = TextStyle(
-        fontFamily = FontFamily(Font(R.font.roboto_regular)),
+    ),
+    bodySmall = TextStyle(
+        fontFamily = fontFamily,
         fontSize = 12.sp,
         fontWeight = FontWeight.Normal,
         letterSpacing = 0.15.sp,
+    ),
+)
+
+private fun buildMaterialTypography(fontFamily: FontFamily): Typography {
+    val base = Typography()
+    return Typography(
+        displayLarge = base.displayLarge.copy(fontFamily = fontFamily),
+        displayMedium = base.displayMedium.copy(fontFamily = fontFamily),
+        displaySmall = base.displaySmall.copy(fontFamily = fontFamily),
+        headlineLarge = base.headlineLarge.copy(fontFamily = fontFamily),
+        headlineMedium = base.headlineMedium.copy(fontFamily = fontFamily),
+        headlineSmall = base.headlineSmall.copy(fontFamily = fontFamily),
+        titleLarge = base.titleLarge.copy(fontFamily = fontFamily),
+        titleMedium = base.titleMedium.copy(fontFamily = fontFamily),
+        titleSmall = base.titleSmall.copy(fontFamily = fontFamily),
+        bodyLarge = base.bodyLarge.copy(fontFamily = fontFamily),
+        bodyMedium = base.bodyMedium.copy(fontFamily = fontFamily),
+        bodySmall = base.bodySmall.copy(fontFamily = fontFamily),
+        labelLarge = base.labelLarge.copy(fontFamily = fontFamily),
+        labelMedium = base.labelMedium.copy(fontFamily = fontFamily),
+        labelSmall = base.labelSmall.copy(fontFamily = fontFamily),
     )
+}
+
+private val RobotoTypographyTokens = buildTvTypographyTokens(RobotoFontFamily)
+private val OneUiSansTypographyTokens = buildTvTypographyTokens(OneUiSansFontFamily)
+
+private val RobotoMaterialTypography = buildMaterialTypography(RobotoFontFamily)
+private val OneUiSansMaterialTypography = buildMaterialTypography(OneUiSansFontFamily)
+
+fun tvFontFamilyForTheme(themeStyle: LauncherThemeStyle): FontFamily = when (themeStyle) {
+    LauncherThemeStyle.TIZEN_OS -> OneUiSansFontFamily
+    LauncherThemeStyle.GLASSMORPHISM -> RobotoFontFamily
+}
+
+fun tvTypographyTokensForTheme(themeStyle: LauncherThemeStyle): TvTypographyTokens = when (themeStyle) {
+    LauncherThemeStyle.TIZEN_OS -> OneUiSansTypographyTokens
+    LauncherThemeStyle.GLASSMORPHISM -> RobotoTypographyTokens
+}
+
+fun materialTypographyForTheme(themeStyle: LauncherThemeStyle): Typography = when (themeStyle) {
+    LauncherThemeStyle.TIZEN_OS -> OneUiSansMaterialTypography
+    LauncherThemeStyle.GLASSMORPHISM -> RobotoMaterialTypography
+}
+
+val LocalTvTypography = staticCompositionLocalOf { RobotoTypographyTokens }
+
+object TVTypography {
+    val HeaderLarge: TextStyle
+        @Composable
+        @ReadOnlyComposable
+        get() = LocalTvTypography.current.headerLarge
+
+    val BodyLarge: TextStyle
+        @Composable
+        @ReadOnlyComposable
+        get() = LocalTvTypography.current.bodyLarge
+
+    val BodyRegular: TextStyle
+        @Composable
+        @ReadOnlyComposable
+        get() = LocalTvTypography.current.bodyRegular
+
+    val BodySmall: TextStyle
+        @Composable
+        @ReadOnlyComposable
+        get() = LocalTvTypography.current.bodySmall
+}
+
+@Composable
+fun ProvideTvTypography(
+    themeStyle: LauncherThemeStyle,
+    content: @Composable () -> Unit,
+) {
+    CompositionLocalProvider(
+        LocalTvTypography provides tvTypographyTokensForTheme(themeStyle),
+    ) {
+        MaterialTheme(
+            colorScheme = MaterialTheme.colorScheme,
+            shapes = MaterialTheme.shapes,
+            typography = materialTypographyForTheme(themeStyle),
+            content = content,
+        )
+    }
 }

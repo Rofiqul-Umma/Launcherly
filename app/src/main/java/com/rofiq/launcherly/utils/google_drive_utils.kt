@@ -53,8 +53,8 @@ object GoogleDriveUtils {
                 }
                 url.contains("open?id=") -> {
                     // Format: https://drive.google.com/open?id=FILE_ID
-                    val uri = url.toUri()
-                    uri.getQueryParameter("id")
+                    val regex = """[?&]id=([^&]+)""".toRegex()
+                    regex.find(url)?.groupValues?.get(1) ?: url.toUri().getQueryParameter("id")
                 }
                 else -> {
                     // Try general pattern matching

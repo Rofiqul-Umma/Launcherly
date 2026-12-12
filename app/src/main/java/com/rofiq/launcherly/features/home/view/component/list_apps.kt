@@ -1,31 +1,29 @@
 package com.rofiq.launcherly.features.home.view.component
 
-import android.graphics.Canvas
+import android.graphics.drawable.AdaptiveIconDrawable
 import android.util.Log
-import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
-import androidx.compose.animation.expandVertically
-import androidx.compose.animation.fadeIn
-import androidx.compose.animation.fadeOut
-import androidx.compose.animation.shrinkVertically
-import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
-import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -35,286 +33,671 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.drawWithCache
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
-import androidx.core.graphics.createBitmap
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.zIndex
 import androidx.hilt.navigation.compose.hiltViewModel
-import androidx.palette.graphics.Palette
 import com.bumptech.glide.integration.compose.ExperimentalGlideComposeApi
 import com.bumptech.glide.integration.compose.GlideImage
 import com.rofiq.launcherly.common.color.TVColors
+import com.rofiq.launcherly.common.input.onTvConfirm
+import com.rofiq.launcherly.common.input.requestFocusSafely
 import com.rofiq.launcherly.common.text_style.TVTypography
 import com.rofiq.launcherly.common.widgets.LoadingIndicator
+import com.rofiq.launcherly.features.home.model.AppInfoModel
 import com.rofiq.launcherly.features.home.view_model.HomeEmptyFetchAppsState
 import com.rofiq.launcherly.features.home.view_model.HomeErrorFetchAppsState
+import com.rofiq.launcherly.features.home.view_model.HomeInitialState
 import com.rofiq.launcherly.features.home.view_model.HomeLoadedFetchAppState
 import com.rofiq.launcherly.features.home.view_model.HomeLoadingFetchAppsState
+import com.rofiq.launcherly.features.home.view_model.HomeState
 import com.rofiq.launcherly.features.home.view_model.HomeViewModel
+import com.rofiq.launcherly.features.home_layout.model.MenuRowStyle
 import com.rofiq.launcherly.features.launch_app.view_model.LaunchAppError
 import com.rofiq.launcherly.features.launch_app.view_model.LaunchAppLoading
 import com.rofiq.launcherly.features.launch_app.view_model.LaunchAppSuccess
 import com.rofiq.launcherly.features.launch_app.view_model.LaunchAppViewModel
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class, ExperimentalGlideComposeApi::class)
+@Immutable
+private data class TileVisualSpec(
+    val tileWidth: Dp,
+    val tileHeight: Dp,
+    val iconSize: Dp,
+    val cornerRadius: Dp,
+    val spacing: Dp,
+    val focusedBorderWidth: Dp,
+    val lift: Dp,
+    val drawUnfocusedSurface: Boolean,
+    val centeredLabel: Boolean,
+    val alwaysShowLabel: Boolean,
+    val focusedContainerCorner: Dp?,
+    val tizenEmboSurface: Boolean = false,
+)
+
+private fun MenuRowStyle.toSpec(): TileVisualSpec = when (this) {
+    MenuRowStyle.GLASS_RECT -> TileVisualSpec(
+        tileWidth = 142.dp,
+        tileHeight = 90.dp,
+        iconSize = 46.dp,
+        cornerRadius = 4.dp,
+        spacing = 8.dp,
+        focusedBorderWidth = 2.dp,
+        lift = 4.dp,
+        drawUnfocusedSurface = true,
+        centeredLabel = false,
+        alwaysShowLabel = true,
+        focusedContainerCorner = null
+    )
+
+    MenuRowStyle.ROUNDED_CARDS -> TileVisualSpec(
+        tileWidth = 132.dp,
+        tileHeight = 92.dp,
+        iconSize = 46.dp,
+        cornerRadius = 16.dp,
+        spacing = 12.dp,
+        focusedBorderWidth = 2.dp,
+        lift = 4.dp,
+        drawUnfocusedSurface = true,
+        centeredLabel = true,
+        alwaysShowLabel = true,
+        focusedContainerCorner = null
+    )
+
+    MenuRowStyle.FLOATING_DOCK -> TileVisualSpec(
+        tileWidth = 72.dp,
+        tileHeight = 72.dp,
+        iconSize = 44.dp,
+        cornerRadius = 36.dp,
+        spacing = 16.dp,
+        focusedBorderWidth = 2.dp,
+        lift = 2.dp,
+        drawUnfocusedSurface = true,
+        centeredLabel = true,
+        alwaysShowLabel = false,
+        focusedContainerCorner = 28.dp
+    )
+
+    MenuRowStyle.MINIMAL_ICONS -> TileVisualSpec(
+        tileWidth = 68.dp,
+        tileHeight = 68.dp,
+        iconSize = 48.dp,
+        cornerRadius = 34.dp,
+        spacing = 22.dp,
+        focusedBorderWidth = 1.5.dp,
+        lift = 3.dp,
+        drawUnfocusedSurface = false,
+        centeredLabel = true,
+        alwaysShowLabel = true,
+        focusedContainerCorner = null
+    )
+
+    MenuRowStyle.TIZEN_SQUIRCLE -> TileVisualSpec(
+        tileWidth = 108.dp,
+        tileHeight = 108.dp,
+        iconSize = 58.dp,
+        cornerRadius = 28.dp,
+        spacing = 16.dp,
+        focusedBorderWidth = 2.5.dp,
+        lift = 4.dp,
+        drawUnfocusedSurface = true,
+        centeredLabel = true,
+        alwaysShowLabel = false,
+        focusedContainerCorner = null,
+        tizenEmboSurface = true
+    )
+}
+
 @Composable
 fun ListApps(
     homeVM: HomeViewModel = hiltViewModel(),
     launchAppVM: LaunchAppViewModel = hiltViewModel(),
+    allowInitialFocus: Boolean = true,
+    menuRowStyle: MenuRowStyle = MenuRowStyle.GLASS_RECT,
+    centered: Boolean = false,
+    allowLeftExit: Boolean = false,
+    startContentPadding: Dp = 14.dp,
+    endContentPadding: Dp = 14.dp,
 ) {
-    val homeState = homeVM.homeState.collectAsState()
+    val homeState by homeVM.homeState.collectAsState()
     val launchAppState by launchAppVM.launchAppState.collectAsState()
-    val firstAppFocusRequester = remember { FocusRequester() }
 
-    LaunchedEffect(firstAppFocusRequester) {
-        firstAppFocusRequester.requestFocus()
-        homeVM.fetchFavoriteApps()
-    }
-
-    when (launchAppState) {
+    when (val state = launchAppState) {
         is LaunchAppLoading -> {}
         is LaunchAppSuccess -> {}
         is LaunchAppError -> {
-            Log.e("LAUNCH_APP_ERROR", (launchAppState as LaunchAppError).message)
+            Log.e("LAUNCH_APP_ERROR", state.message)
+        }
+        else -> {}
+    }
+
+    ListAppsContent(
+        homeState = homeState,
+        allowInitialFocus = allowInitialFocus,
+        menuRowStyle = menuRowStyle,
+        centered = centered,
+        allowLeftExit = allowLeftExit,
+        startContentPadding = startContentPadding,
+        endContentPadding = endContentPadding,
+        onLaunchApp = { packageName -> launchAppVM.launchApp(packageName) }
+    )
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+@Composable
+fun ListAppsContent(
+    homeState: HomeState,
+    allowInitialFocus: Boolean = true,
+    menuRowStyle: MenuRowStyle = MenuRowStyle.GLASS_RECT,
+    centered: Boolean = false,
+    allowLeftExit: Boolean = false,
+    startContentPadding: Dp = 14.dp,
+    endContentPadding: Dp = 14.dp,
+    onLaunchApp: (String) -> Unit,
+) {
+    val firstAppFocusRequester = remember { FocusRequester() }
+    var hasFocusedList by remember { mutableStateOf(false) }
+    var isFirstItemFocused by remember { mutableStateOf(false) }
+
+    LaunchedEffect(homeState, allowInitialFocus) {
+        val loaded = homeState as? HomeLoadedFetchAppState ?: return@LaunchedEffect
+        if (loaded.apps.isNotEmpty() && !hasFocusedList && allowInitialFocus) {
+            requestFocusSafely(
+                focusRequester = firstAppFocusRequester,
+                isAlreadyFocused = { isFirstItemFocused || !allowInitialFocus }
+            )
+            if (isFirstItemFocused) {
+                hasFocusedList = true
+            }
         }
     }
 
-        Box(
-            contentAlignment = Alignment.Center,
-            modifier = Modifier
-                .padding(10.dp)
-                .clip(RoundedCornerShape(18.dp))
-                .background(
-                    if (homeState.value is HomeEmptyFetchAppsState) Color.Transparent else TVColors.Surface.copy(
-                        alpha = 0.4f
-                    )
-                )
-        ) {
-            when (homeState.value) {
-                is HomeLoadingFetchAppsState -> {
-                    LoadingIndicator()
+    val spec = remember(menuRowStyle) { menuRowStyle.toSpec() }
+    val isLoaded = homeState is HomeLoadedFetchAppState
+    val isDocked = spec.focusedContainerCorner != null
+    val shouldCenter = centered || isDocked
+
+    Box(
+        contentAlignment = when {
+            !isLoaded -> Alignment.Center
+            shouldCenter -> Alignment.Center
+            else -> Alignment.CenterStart
+        },
+        modifier = Modifier
+            .fillMaxWidth()
+            .then(if (isLoaded) Modifier else Modifier.height(128.dp))
+            .testTag("home_app_dock")
+    ) {
+        when (homeState) {
+            is HomeInitialState, is HomeLoadingFetchAppsState -> {
+                LoadingIndicator()
+            }
+
+            is HomeLoadedFetchAppState -> {
+                val apps = homeState.apps
+                val capsuleCorner = spec.focusedContainerCorner
+                val rowContainerModifier = if (capsuleCorner != null) {
+                    Modifier
+                        .padding(horizontal = 24.dp)
+                        .wrapContentWidth()
+                        .clip(RoundedCornerShape(capsuleCorner))
+                        .drawWithCache {
+                            val corner = CornerRadius(capsuleCorner.toPx(), capsuleCorner.toPx())
+                            val fillBrush = Brush.linearGradient(
+                                colors = listOf(
+                                    Color.White.copy(alpha = 0.14f),
+                                    Color(0xFF141820).copy(alpha = 0.62f)
+                                )
+                            )
+                            val borderBrush = Brush.linearGradient(
+                                colors = listOf(
+                                    Color.White.copy(alpha = 0.28f),
+                                    Color.White.copy(alpha = 0.08f)
+                                )
+                            )
+                            val borderStroke = Stroke(width = 1.dp.toPx())
+                            onDrawBehind {
+                                drawRoundRect(brush = fillBrush, cornerRadius = corner)
+                                drawRoundRect(
+                                    brush = borderBrush,
+                                    cornerRadius = corner,
+                                    style = borderStroke
+                                )
+                            }
+                        }
+                        .padding(horizontal = 20.dp, vertical = 8.dp)
+                } else {
+                    Modifier.fillMaxWidth()
                 }
 
-                is HomeLoadedFetchAppState -> {
-                    val apps = (homeState.value as HomeLoadedFetchAppState).apps
+                Box(modifier = rowContainerModifier) {
                     LazyRow(
-                        horizontalArrangement = Arrangement.Center,
-                        verticalAlignment = Alignment.CenterVertically
+                        modifier = if (isDocked) Modifier.wrapContentWidth() else Modifier.fillMaxWidth(),
+                        contentPadding = if (isDocked) {
+                            PaddingValues(horizontal = 14.dp, vertical = 14.dp)
+                        } else {
+                            PaddingValues(
+                                start = startContentPadding,
+                                end = endContentPadding,
+                                top = 16.dp,
+                                bottom = 16.dp
+                            )
+                        },
+                        horizontalArrangement = if (shouldCenter) {
+                            Arrangement.spacedBy(spec.spacing, Alignment.CenterHorizontally)
+                        } else {
+                            Arrangement.spacedBy(spec.spacing)
+                        },
+                        verticalAlignment = Alignment.Top
                     ) {
                         itemsIndexed(
                             apps,
                             key = { _, app -> app.packageName }
                         ) { index, app ->
-                            val isFirst = index == 0
-                            val isLast = index == apps.lastIndex
-                            val appListFocusRequester =
-                                if (isFirst) firstAppFocusRequester else remember { FocusRequester() }
-                            val appListFocused = remember { mutableStateOf(false) }
-                            // Scale the icon via graphicsLayer (draw-phase only) instead of
-                            // animating layout size. Animating Modifier.size() forces the LazyRow
-                            // to re-measure every frame, which fights the scroll and causes jank.
-                            // graphicsLayer keeps layout fixed so scrolling stays smooth.
-                            val iconScale by animateFloatAsState(
-                                targetValue = if (appListFocused.value) 1f else 70f / 90f,
-                                animationSpec = spring(
-                                    dampingRatio = Spring.DampingRatioNoBouncy,
-                                    stiffness = Spring.StiffnessMediumLow
-                                ),
-                                label = "AppIconScale"
+                            AppDockItem(
+                                app = app,
+                                spec = spec,
+                                isFirst = index == 0,
+                                isLast = index == apps.lastIndex,
+                                allowLeftExit = allowLeftExit,
+                                focusRequester = if (index == 0) firstAppFocusRequester else null,
+                                onFirstFocusChanged = if (index == 0) {
+                                    { focused -> isFirstItemFocused = focused }
+                                } else {
+                                    null
+                                },
+                                onLaunchApp = { onLaunchApp(app.packageName) }
                             )
-                            // Soft glow halo alpha — spring-animated for a fluid fade in/out
-                            val glowAlpha by animateFloatAsState(
-                                targetValue = if (appListFocused.value) 1f else 0f,
-                                animationSpec = spring(
-                                    dampingRatio = Spring.DampingRatioMediumBouncy,
-                                    stiffness = Spring.StiffnessMediumLow
-                                ),
-                                label = "AppIconGlow"
+                        }
+                    }
+                }
+            }
+
+            is HomeErrorFetchAppsState -> {
+                Text(
+                    text = homeState.message,
+                    style = TVTypography.BodyLarge.copy(
+                        color = TVColors.OnSurface,
+                        textAlign = TextAlign.Center
+                    ),
+                    modifier = Modifier.padding(16.dp)
+                )
+            }
+
+            is HomeEmptyFetchAppsState -> {
+                Text(
+                    text = "No apps found",
+                    style = TVTypography.BodyLarge.copy(
+                        color = TVColors.OnSurface,
+                        textAlign = TextAlign.Center
+                    ),
+                    modifier = Modifier.padding(16.dp)
+                )
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalGlideComposeApi::class)
+@Composable
+private fun AppDockItem(
+    app: AppInfoModel,
+    spec: TileVisualSpec,
+    isFirst: Boolean,
+    isLast: Boolean,
+    allowLeftExit: Boolean,
+    focusRequester: FocusRequester?,
+    onFirstFocusChanged: ((Boolean) -> Unit)? = null,
+    onLaunchApp: () -> Unit,
+) {
+    var isFocused by remember { mutableStateOf(false) }
+
+    // Draw-phase-only animation state so focus transitions never recompose or re-layout the LazyRow.
+    val focusProgressState = animateFloatAsState(
+        targetValue = if (isFocused) 1f else 0f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessMediumLow
+        ),
+        label = "TileFocusProgress"
+    )
+
+    val itemWidth = maxOf(spec.tileWidth, 88.dp)
+    val brandPreset = remember(app.packageName, app.name) {
+        resolveTizenBrandPreset(app.packageName, app.name)
+    }
+    val brandMarkRes = brandPreset?.markRes
+    val tizenBrandPreset = brandPreset.takeIf { spec.tizenEmboSurface }
+    val hasFullBleedArtwork = tizenBrandPreset != null
+
+    Column(
+        horizontalAlignment = if (spec.centeredLabel) Alignment.CenterHorizontally else Alignment.Start,
+        modifier = Modifier
+            .zIndex(if (isFocused) 1f else 0f)
+            .width(itemWidth)
+            .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
+            .onFocusChanged {
+                isFocused = it.isFocused
+                onFirstFocusChanged?.invoke(it.isFocused)
+            }
+            .onTvConfirm(onConfirm = onLaunchApp)
+            .onKeyEvent { keyEvent ->
+                if (keyEvent.type == KeyEventType.KeyDown &&
+                    ((keyEvent.key == Key.DirectionLeft && isFirst && !allowLeftExit) ||
+                        (keyEvent.key == Key.DirectionRight && isLast))
+                ) {
+                    true
+                } else {
+                    false
+                }
+            }
+            .focusable()
+    ) {
+        Box(
+            contentAlignment = Alignment.Center,
+            modifier = Modifier
+                .width(spec.tileWidth)
+                .height(spec.tileHeight)
+                .graphicsLayer {
+                    val p = focusProgressState.value
+                    val s = 1f + (if (spec.tizenEmboSurface) 0.10f else 0.08f) * p
+                    scaleX = s
+                    scaleY = s
+                    translationY = -spec.lift.toPx() * p
+                }
+                .clip(if (spec.tizenEmboSurface) TizenSquircleShape else RoundedCornerShape(spec.cornerRadius))
+                .drawWithCache {
+                    val corner = CornerRadius(spec.cornerRadius.toPx(), spec.cornerRadius.toPx())
+                    val squirclePath = if (spec.tizenEmboSurface) buildTizenSquirclePath(size) else null
+                    val squircleUnfocusedBorderPath = if (spec.tizenEmboSurface) {
+                        buildTizenSquirclePath(size, 0.5.dp.toPx())
+                    } else {
+                        null
+                    }
+                    val squircleFocusedBorderPath = if (spec.tizenEmboSurface) {
+                        buildTizenSquirclePath(size, spec.focusedBorderWidth.toPx() * 0.5f)
+                    } else {
+                        null
+                    }
+                    val unfocusedFill = if (spec.tizenEmboSurface) {
+                        Brush.verticalGradient(
+                            colors = listOf(
+                                Color(0xFF282D37).copy(alpha = 0.90f),
+                                Color(0xFF1A1D24).copy(alpha = 0.92f)
                             )
-                            // Extract dominant color from the icon drawable once per app.
-                            // Falls back to OnSurface (white) while loading or if extraction fails.
-                            // IMPORTANT: use a fresh copy of the drawable (constantState.newDrawable())
-                            // — never mutate the shared instance, since the image composable reads it
-                            // on the main thread. Drawables aren't thread-safe and racing on bounds will
-                            // crash AdaptiveIconDrawable's mask computation.
-                            var dominantColor by remember(app.packageName) {
-                                mutableStateOf<Color?>(null)
+                        )
+                    } else {
+                        Brush.linearGradient(
+                            colors = listOf(
+                                Color.White.copy(alpha = 0.14f),
+                                Color(0xFF141820).copy(alpha = 0.56f),
+                                Color(0xFF0E1117).copy(alpha = 0.64f)
+                            ),
+                            start = Offset.Zero,
+                            end = Offset(size.width, size.height)
+                        )
+                    }
+                    val unfocusedBorder = if (spec.tizenEmboSurface) {
+                        Brush.verticalGradient(
+                            colors = listOf(
+                                Color.White.copy(alpha = 0.28f),
+                                Color.White.copy(alpha = 0.08f)
+                            )
+                        )
+                    } else {
+                        Brush.linearGradient(
+                            colors = listOf(
+                                Color.White.copy(alpha = 0.30f),
+                                Color.White.copy(alpha = 0.08f)
+                            ),
+                            start = Offset.Zero,
+                            end = Offset(size.width, size.height)
+                        )
+                    }
+                    val unfocusedBorderStroke = Stroke(width = 1.dp.toPx())
+
+                    // Embo / specular rim for Tizen or neutral frosted glass
+                    val emboHighlightBand = Brush.verticalGradient(
+                        colors = listOf(
+                            Color.White.copy(alpha = if (spec.tizenEmboSurface) 0.20f else 0.38f),
+                            Color.Transparent
+                        ),
+                        startY = 0f,
+                        endY = size.height * 0.34f
+                    )
+
+                    val focusedFill = if (spec.tizenEmboSurface) {
+                        Brush.verticalGradient(
+                            colors = listOf(
+                                Color(0xFF3A4150).copy(alpha = 0.95f),
+                                Color(0xFF232833).copy(alpha = 0.96f)
+                            )
+                        )
+                    } else {
+                        Brush.linearGradient(
+                            colors = listOf(
+                                Color.White.copy(alpha = 0.36f),
+                                Color.White.copy(alpha = 0.20f),
+                                Color.White.copy(alpha = 0.14f)
+                            ),
+                            start = Offset.Zero,
+                            end = Offset(size.width, size.height)
+                        )
+                    }
+                    val focusedBorder = if (spec.tizenEmboSurface) {
+                        Brush.verticalGradient(
+                            colors = listOf(
+                                Color.White,
+                                Color.White.copy(alpha = 0.85f)
+                            )
+                        )
+                    } else {
+                        Brush.linearGradient(
+                            colors = listOf(
+                                Color.White.copy(alpha = 0.92f),
+                                Color.White.copy(alpha = 0.50f)
+                            ),
+                            start = Offset.Zero,
+                            end = Offset(size.width, size.height)
+                        )
+                    }
+                    val focusedBorderStroke = Stroke(width = spec.focusedBorderWidth.toPx())
+
+                    onDrawWithContent {
+                        val p = focusProgressState.value
+                        if (!hasFullBleedArtwork && spec.drawUnfocusedSurface) {
+                            if (squirclePath != null) {
+                                drawPath(path = squirclePath, brush = unfocusedFill)
+                            } else {
+                                drawRoundRect(brush = unfocusedFill, cornerRadius = corner)
                             }
-                            LaunchedEffect(app.icon) {
-                                val drawable = app.icon ?: return@LaunchedEffect
-                                val constantState = drawable.constantState ?: return@LaunchedEffect
-                                val color = withContext(Dispatchers.Default) {
-                                    runCatching {
-                                        val source = constantState.newDrawable()
-                                        val bitmap = createBitmap(96, 96)
-                                        val canvas = Canvas(bitmap)
-                                        source.setBounds(0, 0, 96, 96)
-                                        source.draw(canvas)
-                                        val palette = Palette.from(bitmap).generate()
-                                        Color(palette.getDominantColor(TVColors.OnSurface.toArgb()))
-                                    }.getOrDefault(TVColors.OnSurface)
-                                }
-                                dominantColor = color
+                        }
+                        if (!hasFullBleedArtwork && p > 0.01f) {
+                            if (squirclePath != null) {
+                                drawPath(path = squirclePath, brush = focusedFill, alpha = p)
+                            } else {
+                                drawRoundRect(brush = focusedFill, cornerRadius = corner, alpha = p)
                             }
-                            val glowColor = dominantColor ?: TVColors.OnSurface
-                            // Hoist the gradient brush so it's rebuilt only when the dominant color
-                            // changes, not on every draw frame during scroll (avoids GC churn). The
-                            // animated glowAlpha is applied via drawCircle's alpha parameter instead.
-                            val glowBrush = remember(glowColor) {
-                                Brush.radialGradient(
-                                    colors = listOf(
-                                        glowColor.copy(alpha = 0.55f),
-                                        glowColor.copy(alpha = 0.18f),
-                                        Color.Transparent
-                                    )
+                        }
+
+                        drawContent()
+
+                        if (spec.tizenEmboSurface || (!hasFullBleedArtwork && p > 0.01f)) {
+                            val sheenAlpha = if (spec.tizenEmboSurface) 0.45f + 0.55f * p else p
+                            drawRect(
+                                brush = emboHighlightBand,
+                                topLeft = Offset.Zero,
+                                size = Size(size.width, size.height * 0.34f),
+                                alpha = sheenAlpha
+                            )
+                        }
+                        if (spec.drawUnfocusedSurface) {
+                            if (squircleUnfocusedBorderPath != null) {
+                                drawPath(
+                                    path = squircleUnfocusedBorderPath,
+                                    brush = unfocusedBorder,
+                                    style = unfocusedBorderStroke
+                                )
+                            } else {
+                                drawRoundRect(
+                                    brush = unfocusedBorder,
+                                    cornerRadius = corner,
+                                    style = unfocusedBorderStroke
                                 )
                             }
-                            Column(
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                modifier = Modifier
-                                    .padding(8.dp)
-                                    .focusRequester(appListFocusRequester)
-                                    .onFocusChanged { appListFocused.value = it.isFocused }
-                                    .focusable()
-                                    .onKeyEvent { keyEvent ->
-                                        when {
-                                            (keyEvent.key == Key.DirectionCenter || keyEvent.key == Key.Enter) && keyEvent.type == KeyEventType.KeyUp -> {
-                                                launchAppVM.launchApp(app.packageName)
-                                                true
-                                            }
-
-                                            keyEvent.type == KeyEventType.KeyDown &&
-                                                    ((keyEvent.key == Key.DirectionLeft && isFirst) ||
-                                                            (keyEvent.key == Key.DirectionRight && isLast)) -> true
-
-                                            else -> false
-                                        }
-                                    }
-                            ) {
-                                // Glow is bound to the icon's Box, not the Column. The Column grows
-                                // downward when the title appears, which would otherwise leave the
-                                // glow centered below the icon. Tying it here keeps the halo locked
-                                // to the icon no matter where the item sits.
-                                Box(
-                                    contentAlignment = Alignment.Center,
-                                    modifier = Modifier
-                                        .drawBehind {
-                                            if (glowAlpha > 0.01f) {
-                                                drawCircle(
-                                                    brush = glowBrush,
-                                                    center = center,
-                                                    radius = size.minDimension / 2f,
-                                                    alpha = glowAlpha
-                                                )
-                                            }
-                                        }
-                                ) {
-                                    GlideImage(
-                                        model = app.icon,
-                                        contentDescription = app.name,
-                                        modifier = Modifier
-                                            .size(90.dp)
-                                            .padding(10.dp)
-                                            .graphicsLayer {
-                                                scaleX = iconScale
-                                                scaleY = iconScale
-                                            }
-                                    )
-                                }
-                                // Title reveal is driven by springs so it feels physically
-                                // continuous with the icon scale/glow rather than a linear pop.
-                                // fadeIn handles opacity, expandVertically grows the row height
-                                // (so neighbours reflow smoothly), and slideInVertically nudges
-                                // the label up from behind the icon for a subtle settle.
-                                AnimatedVisibility(
-                                    visible = appListFocused.value,
-                                    enter = fadeIn(
-                                        animationSpec = spring(
-                                            dampingRatio = Spring.DampingRatioNoBouncy,
-                                            stiffness = Spring.StiffnessMediumLow
-                                        )
-                                    ) + expandVertically(
-                                        animationSpec = spring(
-                                            dampingRatio = Spring.DampingRatioLowBouncy,
-                                            stiffness = Spring.StiffnessMediumLow
-                                        )
-                                    ) + slideInVertically(
-                                        animationSpec = spring(
-                                            dampingRatio = Spring.DampingRatioLowBouncy,
-                                            stiffness = Spring.StiffnessMediumLow
-                                        ),
-                                        initialOffsetY = { -it / 2 }
-                                    ),
-                                    exit = fadeOut(
-                                        animationSpec = spring(
-                                            dampingRatio = Spring.DampingRatioNoBouncy,
-                                            stiffness = Spring.StiffnessMedium
-                                        )
-                                    ) + shrinkVertically(
-                                        animationSpec = spring(
-                                            dampingRatio = Spring.DampingRatioNoBouncy,
-                                            stiffness = Spring.StiffnessMedium
-                                        )
-                                    ) + slideOutVertically(
-                                        animationSpec = spring(
-                                            dampingRatio = Spring.DampingRatioNoBouncy,
-                                            stiffness = Spring.StiffnessMedium
-                                        ),
-                                        targetOffsetY = { -it / 2 }
-                                    )
-                                ) {
-                                    Text(
-                                        text = app.name,
-                                        style = TVTypography.BodySmall.copy(
-                                            color = TVColors.OnSurface,
-                                            textAlign = TextAlign.Center
-                                        ),
-                                        maxLines = 1,
-                                        overflow = TextOverflow.Ellipsis,
-                                        modifier = Modifier
-                                            .padding(top = 2.dp, bottom = 4.dp)
-                                            .widthIn(max = 110.dp)
-                                    )
-                                }
+                        }
+                        if (p > 0.01f) {
+                            if (squircleFocusedBorderPath != null) {
+                                drawPath(
+                                    path = squircleFocusedBorderPath,
+                                    brush = focusedBorder,
+                                    style = focusedBorderStroke,
+                                    alpha = p
+                                )
+                            } else {
+                                drawRoundRect(
+                                    brush = focusedBorder,
+                                    cornerRadius = corner,
+                                    style = focusedBorderStroke,
+                                    alpha = p
+                                )
                             }
                         }
                     }
                 }
-
-                is HomeErrorFetchAppsState -> {
-                    Text(
-                        text = (homeState.value as HomeErrorFetchAppsState).message,
-                        style = TVTypography.BodyLarge.copy(
-                            color = TVColors.OnSurface,
-                            textAlign = TextAlign.Center
-                        )
+        ) {
+            when {
+                tizenBrandPreset != null -> {
+                    TizenCustomAppArtwork(
+                        preset = tizenBrandPreset,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .graphicsLayer {
+                                val s = 1f + 0.05f * focusProgressState.value
+                                scaleX = s
+                                scaleY = s
+                            }
                     )
+                }
+
+                brandPreset != null && brandMarkRes != null -> {
+                    MenuAppMark(
+                        markRes = brandMarkRes,
+                        modifier = Modifier
+                            .testTag("menu_app_art_${brandPreset.name.lowercase()}")
+                            .size(
+                                width = minOf(spec.tileWidth - 14.dp, 84.dp),
+                                height = spec.iconSize
+                            )
+                            .graphicsLayer {
+                                val s = 1f + 0.06f * focusProgressState.value
+                                scaleX = s
+                                scaleY = s
+                            }
+                    )
+                }
+
+                spec.tizenEmboSurface && app.banner != null -> {
+                    GlideImage(
+                        model = app.banner,
+                        contentDescription = app.name,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .padding(8.dp)
+                            .graphicsLayer {
+                                val s = 1f + 0.05f * focusProgressState.value
+                                scaleX = s
+                                scaleY = s
+                            }
+                    ) { requestBuilder ->
+                        requestBuilder.override(320, 180)
+                    }
+                }
+
+                spec.tizenEmboSurface && app.icon is AdaptiveIconDrawable -> {
+                    GlideImage(
+                        model = app.icon,
+                        contentDescription = app.name,
+                        contentScale = ContentScale.Crop,
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .graphicsLayer {
+                                val s = 1.32f + 0.05f * focusProgressState.value
+                                scaleX = s
+                                scaleY = s
+                            }
+                    ) { requestBuilder ->
+                        requestBuilder.override(220, 220)
+                    }
                 }
 
                 else -> {
-                    Text(
-                        text = "No apps found",
-                        style = TVTypography.BodyLarge.copy(
-                            color = TVColors.OnSurface,
-                            textAlign = TextAlign.Center
-                        )
-                    )
+                    GlideImage(
+                        model = app.icon,
+                        contentDescription = app.name,
+                        modifier = Modifier
+                            .size(spec.iconSize)
+                            .graphicsLayer {
+                                val s = 1f + 0.06f * focusProgressState.value
+                                scaleX = s
+                                scaleY = s
+                            }
+                    ) { requestBuilder ->
+                        requestBuilder.override(160, 160)
+                    }
                 }
             }
         }
+
+        // Fixed-height slot avoids LazyRow re-layout during focus transitions (>= 50 FPS).
+        Box(
+            contentAlignment = if (spec.centeredLabel) Alignment.Center else Alignment.CenterStart,
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 8.dp)
+                .height(20.dp)
+        ) {
+            Text(
+                text = app.name,
+                style = TVTypography.BodySmall.copy(
+                    color = Color.White,
+                    fontSize = 13.sp,
+                    fontWeight = if (isFocused) FontWeight.Medium else FontWeight.Normal,
+                    textAlign = if (spec.centeredLabel) TextAlign.Center else TextAlign.Start
+                ),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.graphicsLayer {
+                    val p = focusProgressState.value
+                    alpha = if (spec.alwaysShowLabel) {
+                        0.65f + 0.35f * p
+                    } else {
+                        p
+                    }
+                }
+            )
+        }
+    }
 }

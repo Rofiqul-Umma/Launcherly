@@ -13,9 +13,12 @@ import androidx.media3.common.util.Log
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
 import com.rofiq.launcherly.features.background_settings.model.BackgroundSetting
+import com.rofiq.launcherly.features.background_settings.model.BackgroundSourceType
 import com.rofiq.launcherly.features.background_settings.model.BackgroundType
 import com.rofiq.launcherly.features.background_settings.service.BackgroundSettingsService
+import com.rofiq.launcherly.features.background_settings.utils.LocalFileUtils
 import com.rofiq.launcherly.utils.GoogleDriveUtils
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -35,52 +38,58 @@ class BackgroundSettingsViewModel @Inject constructor(
     val backgroundSettingsState: StateFlow<BackgroundSettingsState> =
         _backgroundSettingsState.asStateFlow()
 
+    private val _mediaStoreState = MutableStateFlow<MediaStoreState>(MediaStoreIdle)
+    val mediaStoreState: StateFlow<MediaStoreState> = _mediaStoreState.asStateFlow()
+
     private val _exoPlayer = MutableStateFlow<ExoPlayer?>(null)
     val exoPlayer: StateFlow<ExoPlayer?> = _exoPlayer.asStateFlow()
+
+    private val _videoPlaybackError = MutableStateFlow(false)
+    val videoPlaybackError: StateFlow<Boolean> = _videoPlaybackError.asStateFlow()
+
+    private val _videoFrameRendered = MutableStateFlow(false)
+    val videoFrameRendered: StateFlow<Boolean> = _videoFrameRendered.asStateFlow()
 
     private var currentPlayerUrl: String? = null
     private var appContext: Context? = null
 
     init {
-        loadBackgroundSettings()
-    }
-
-    fun emit(state: BackgroundSettingsState) {
         viewModelScope.launch {
-            _backgroundSettingsState.emit(state)
+            loadBackgroundSettings()
         }
     }
 
-    private fun loadBackgroundSettings() {
-        viewModelScope.launch {
-            try {
-                emit(BackgroundSettingsLoading)
-
-                val availableBackgrounds = backgroundSettingsService.getAvailableBackgrounds()
-                val currentBackground = backgroundSettingsService.getCurrentBackground()
-
-                emit(
-                    BackgroundSettingsLoaded(
-                        availableBackgrounds = availableBackgrounds,
-                        currentBackground = currentBackground
-                    )
-                )
-
-                // Initialize player for video background if needed
-                if (currentBackground.type == BackgroundType.VIDEO) {
-                    val videoUrl =
-                        if (currentBackground.sourceType == com.rofiq.launcherly.features.background_settings.model.BackgroundSourceType.URL) {
-                            GoogleDriveUtils.convertSharingUrlToDownloadUrl(currentBackground.resourcePath)
-                        } else {
-                            currentBackground.resourcePath
-                        }
-                    if (videoUrl.isNotBlank() && appContext != null) {
-                        initializePlayer(appContext!!, videoUrl)
-                    }
-                }
-            } catch (e: Exception) {
-                emit(BackgroundSettingsError(e.message ?: "Error loading background settings"))
+    private suspend fun loadBackgroundSettings() {
+        try {
+            if (_backgroundSettingsState.value !is BackgroundSettingsLoaded) {
+                _backgroundSettingsState.value = BackgroundSettingsLoading
             }
+
+            val availableBackgrounds = backgroundSettingsService.getAvailableBackgrounds()
+            val currentBackground = backgroundSettingsService.getCurrentBackground()
+
+            _backgroundSettingsState.value = BackgroundSettingsLoaded(
+                availableBackgrounds = availableBackgrounds,
+                currentBackground = currentBackground
+            )
+
+            // Initialize player for video background if needed
+            if (currentBackground.type == BackgroundType.VIDEO) {
+                val videoUrl =
+                    if (currentBackground.sourceType == BackgroundSourceType.URL) {
+                        GoogleDriveUtils.convertSharingUrlToDownloadUrl(currentBackground.resourcePath)
+                    } else {
+                        currentBackground.resourcePath
+                    }
+                if (videoUrl.isNotBlank() && appContext != null) {
+                    initializePlayer(appContext!!, videoUrl)
+                }
+            } else {
+                releasePlayer()
+            }
+        } catch (e: Exception) {
+            _backgroundSettingsState.value =
+                BackgroundSettingsError(e.message ?: "Error loading background settings")
         }
     }
 
@@ -92,28 +101,28 @@ class BackgroundSettingsViewModel @Inject constructor(
                 // Update the state with the new background
                 val availableBackgrounds =
                     (_backgroundSettingsState.value as? BackgroundSettingsLoaded)?.availableBackgrounds
-                        ?: emptyList()
-                val newState = BackgroundSettingsLoaded(
+                        ?: backgroundSettingsService.getAvailableBackgrounds()
+                _backgroundSettingsState.value = BackgroundSettingsLoaded(
                     availableBackgrounds = availableBackgrounds,
                     currentBackground = backgroundSetting
                 )
-                emit(newState)
 
                 // Handle player initialization/switching based on new background type
                 if (backgroundSetting.type == BackgroundType.VIDEO) {
                     val videoUrl =
-                        if (backgroundSetting.sourceType == com.rofiq.launcherly.features.background_settings.model.BackgroundSourceType.URL) {
+                        if (backgroundSetting.sourceType == BackgroundSourceType.URL) {
                             GoogleDriveUtils.convertSharingUrlToDownloadUrl(backgroundSetting.resourcePath)
                         } else {
                             backgroundSetting.resourcePath
                         }
                     initializePlayer(context.applicationContext, videoUrl)
                 } else {
-                    // For non-video backgrounds, pause the player but don't release it
-                    _exoPlayer.value?.playWhenReady = false
+                    // Release hardware video decoder when switching to an image background
+                    releasePlayer()
                 }
             } catch (e: Exception) {
-                emit(BackgroundSettingsError(e.message ?: "Error setting background"))
+                _backgroundSettingsState.value =
+                    BackgroundSettingsError(e.message ?: "Error setting background")
             }
         }
     }
@@ -131,7 +140,6 @@ class BackgroundSettingsViewModel @Inject constructor(
             try {
                 val success = backgroundSettingsService.setLocalBackground(context, uri, type)
                 if (success) {
-                    // Reload background settings to reflect the change
                     loadBackgroundSettings()
                 }
                 callback(success)
@@ -150,13 +158,13 @@ class BackgroundSettingsViewModel @Inject constructor(
 
         // If player already exists and is for the same URL and not released, just resume it
         if (_exoPlayer.value != null && currentPlayerUrl == videoUrl && !_exoPlayer.value!!.isReleased) {
+            _videoPlaybackError.value = false
             _exoPlayer.value?.playWhenReady = true
             return
         }
 
         // If we're switching to a different video URL or the player is released, we need a new player
-        if ((_exoPlayer.value != null && (currentPlayerUrl != videoUrl || _exoPlayer.value!!.isReleased))) {
-            // Release the old player
+        if (_exoPlayer.value != null && (currentPlayerUrl != videoUrl || _exoPlayer.value!!.isReleased)) {
             _exoPlayer.value?.let {
                 if (!it.isReleased) {
                     it.release()
@@ -165,10 +173,16 @@ class BackgroundSettingsViewModel @Inject constructor(
             _exoPlayer.value = null
         }
 
-
         // Create new player only if needed
         if (_exoPlayer.value == null) {
             currentPlayerUrl = videoUrl
+            _videoPlaybackError.value = false
+            _videoFrameRendered.value = false
+            val mediaUri = if (LocalFileUtils.isLocalFile(videoUrl) && !LocalFileUtils.isAndroidResource(videoUrl)) {
+                LocalFileUtils.toFileUri(videoUrl)
+            } else {
+                videoUrl.toUri()
+            }
             // A looping wallpaper only needs a tiny buffer; the default load control
             // reserves up to ~50s of decoded video, which can OOM on high-bitrate clips.
             val loadControl = DefaultLoadControl.Builder()
@@ -179,32 +193,49 @@ class BackgroundSettingsViewModel @Inject constructor(
                     DefaultLoadControl.DEFAULT_BUFFER_FOR_PLAYBACK_AFTER_REBUFFER_MS
                 )
                 .build()
+            val trackSelector = DefaultTrackSelector(context.applicationContext).apply {
+                setParameters(
+                    buildUponParameters()
+                        .setMaxVideoSize(1920, 1080)
+                        .setMaxVideoFrameRate(60)
+                        .setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_AUDIO, true)
+                        .setTrackTypeDisabled(androidx.media3.common.C.TRACK_TYPE_TEXT, true)
+                )
+            }
             val player = ExoPlayer.Builder(context.applicationContext)
+                .setTrackSelector(trackSelector)
                 .setLoadControl(loadControl)
                 .build().apply {
-                val mediaItem = MediaItem.fromUri(videoUrl.toUri())
-                setMediaItem(mediaItem)
-                repeatMode = Player.REPEAT_MODE_ONE
-                videoScalingMode =
-                    androidx.media3.common.C.VIDEO_SCALING_MODE_SCALE_TO_FIT_WITH_CROPPING
-                playWhenReady = true
-                addListener(object : Player.Listener {
-                    override fun onPlayerError(error: PlaybackException) {
-                        Log.e("BackgroundVM_ExoPlayer", "Player error: ${error.message}", error)
-                        currentPlayerUrl = null
-                    }
-
-                    override fun onPlaybackStateChanged(playbackState: Int) {
-                        if (playbackState == Player.STATE_READY) {
-                            Log.d(
-                                "BackgroundVM_ExoPlayer",
-                                "Player is ready and will play when ready."
-                            )
+                    val mediaItem = MediaItem.fromUri(mediaUri)
+                    setMediaItem(mediaItem)
+                    repeatMode = Player.REPEAT_MODE_ONE
+                    videoScalingMode =
+                        androidx.media3.common.C.VIDEO_SCALING_MODE_SCALE_TO_FIT_WITH_CROPPING
+                    playWhenReady = true
+                    addListener(object : Player.Listener {
+                        override fun onRenderedFirstFrame() {
+                            _videoFrameRendered.value = true
                         }
-                    }
-                })
-                prepare()
-            }
+
+                        override fun onPlayerError(error: PlaybackException) {
+                            Log.e("BackgroundVM_ExoPlayer", "Player error: ${error.message}", error)
+                            currentPlayerUrl = null
+                            _videoFrameRendered.value = false
+                            _videoPlaybackError.value = true
+                        }
+
+                        override fun onPlaybackStateChanged(playbackState: Int) {
+                            if (playbackState == Player.STATE_READY) {
+                                _videoPlaybackError.value = false
+                                Log.d(
+                                    "BackgroundVM_ExoPlayer",
+                                    "Player is ready and will play when ready."
+                                )
+                            }
+                        }
+                    })
+                    prepare()
+                }
             _exoPlayer.value = player
             mutePlayer()
         }
@@ -218,7 +249,6 @@ class BackgroundSettingsViewModel @Inject constructor(
 
     @OptIn(UnstableApi::class)
     fun releasePlayer() {
-        // Only release if we're changing contexts or the ViewModel is being cleared
         _exoPlayer.value?.let {
             if (!it.isReleased) {
                 it.release()
@@ -226,6 +256,12 @@ class BackgroundSettingsViewModel @Inject constructor(
         }
         _exoPlayer.value = null
         currentPlayerUrl = null
+        _videoPlaybackError.value = false
+        _videoFrameRendered.value = false
+    }
+
+    fun onVideoSurfaceDetached() {
+        _videoFrameRendered.value = false
     }
 
     @OptIn(UnstableApi::class)
@@ -248,13 +284,15 @@ class BackgroundSettingsViewModel @Inject constructor(
 
     fun loadMediaFromMediaStore() {
         viewModelScope.launch {
-            emit(FetchMediaStoreLoading)
+            _mediaStoreState.value = MediaStoreLoading
             runCatching {
                 backgroundSettingsService.fetchFileFromMediaStore()
             }.onSuccess {
-                if (it.isEmpty()) emit(FetchMediaStoreEmpty) else emit(FetchMediaStoreSuccess(it))
+                _mediaStoreState.value =
+                    if (it.isEmpty()) MediaStoreEmpty else MediaStoreSuccess(it)
             }.onFailure {
-                emit(FetchMediaStoreError(it.message ?: "Error fetching file from MediaStore"))
+                _mediaStoreState.value =
+                    MediaStoreError(it.message ?: "Error fetching file from MediaStore")
             }
         }
     }

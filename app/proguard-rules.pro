@@ -61,6 +61,9 @@
 # ---------------------------------------------------------------------------
 -keep enum com.rofiq.launcherly.features.background_settings.model.BackgroundType { *; }
 -keep enum com.rofiq.launcherly.features.background_settings.model.BackgroundSourceType { *; }
+-keep enum com.rofiq.launcherly.features.clock_settings.model.ClockStyle { *; }
+-keep enum com.rofiq.launcherly.features.clock_settings.model.DateStyle { *; }
+-keep enum com.rofiq.launcherly.features.home_layout.model.** { *; }
 
 # ---------------------------------------------------------------------------
 # Glide

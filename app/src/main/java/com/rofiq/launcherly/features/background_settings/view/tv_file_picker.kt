@@ -1,15 +1,17 @@
 package com.rofiq.launcherly.features.background_settings.view
 
 import android.Manifest
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.net.Uri
 import android.os.Build
 import android.provider.MediaStore
-import android.util.Log
+import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
@@ -28,9 +30,10 @@ import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Error
 import androidx.compose.material.icons.filled.VideoLibrary
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
@@ -38,7 +41,6 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -49,61 +51,93 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.input.key.Key
-import androidx.compose.ui.input.key.KeyEventType
-import androidx.compose.ui.input.key.key
-import androidx.compose.ui.input.key.onKeyEvent
-import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import androidx.core.content.ContextCompat
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavController
 import com.bumptech.glide.integration.compose.ExperimentalGlideComposeApi
 import com.bumptech.glide.integration.compose.GlideImage
 import com.rofiq.launcherly.common.color.TVColors
+import com.rofiq.launcherly.common.input.onTvConfirm
+import com.rofiq.launcherly.common.input.requestFocusSafely
 import com.rofiq.launcherly.common.text_style.TVTypography
+import com.rofiq.launcherly.common.widgets.LoadingIndicator
 import com.rofiq.launcherly.features.background_settings.model.BackgroundType
 import com.rofiq.launcherly.features.background_settings.model.MediaItemModel
-import com.rofiq.launcherly.features.background_settings.view_model.BackgroundSettingsLoaded
 import com.rofiq.launcherly.features.background_settings.view_model.BackgroundSettingsViewModel
-import com.rofiq.launcherly.features.background_settings.view_model.FetchMediaStoreEmpty
-import com.rofiq.launcherly.features.background_settings.view_model.FetchMediaStoreError
-import com.rofiq.launcherly.features.background_settings.view_model.FetchMediaStoreLoading
-import com.rofiq.launcherly.features.background_settings.view_model.FetchMediaStoreSuccess
+import com.rofiq.launcherly.features.background_settings.view_model.MediaStoreEmpty
+import com.rofiq.launcherly.features.background_settings.view_model.MediaStoreError
+import com.rofiq.launcherly.features.background_settings.view_model.MediaStoreIdle
+import com.rofiq.launcherly.features.background_settings.view_model.MediaStoreLoading
+import com.rofiq.launcherly.features.background_settings.view_model.MediaStoreSuccess
+import kotlinx.coroutines.delay
+import kotlin.time.Duration.Companion.milliseconds
 
 
+private fun hasAnyMediaPermission(context: Context): Boolean {
+    return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        val imagesGranted = ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.READ_MEDIA_IMAGES
+        ) == PackageManager.PERMISSION_GRANTED
+        val videoGranted = ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.READ_MEDIA_VIDEO
+        ) == PackageManager.PERMISSION_GRANTED
+        val selectedGranted = Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE &&
+            ContextCompat.checkSelfPermission(
+                context,
+                Manifest.permission.READ_MEDIA_VISUAL_USER_SELECTED
+            ) == PackageManager.PERMISSION_GRANTED
+        imagesGranted || videoGranted || selectedGranted
+    } else {
+        ContextCompat.checkSelfPermission(
+            context,
+            Manifest.permission.READ_EXTERNAL_STORAGE
+        ) == PackageManager.PERMISSION_GRANTED
+    }
+}
+
+@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun TVFilePicker(
     navController: NavController,
     backgroundVM: BackgroundSettingsViewModel = hiltViewModel()
 ) {
     val context = LocalContext.current
-    var mediaFiles by remember { mutableStateOf<List<MediaItemModel>>(emptyList()) }
-    var permissionsGranted by remember { mutableStateOf(false) }
+    var permissionsGranted by remember { mutableStateOf(hasAnyMediaPermission(context)) }
+    var isSaving by remember { mutableStateOf(false) }
+    var saveError by remember { mutableStateOf<String?>(null) }
 
-    val backgroundState by backgroundVM.backgroundSettingsState.collectAsState()
+    val mediaStoreState by backgroundVM.mediaStoreState.collectAsState()
 
-    val permissionsToRequest = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-        arrayOf(
-            Manifest.permission.READ_MEDIA_IMAGES,
-            Manifest.permission.READ_MEDIA_VIDEO
-        )
-    } else {
-        arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE)
+    val permissionsToRequest = remember {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            arrayOf(
+                Manifest.permission.READ_MEDIA_IMAGES,
+                Manifest.permission.READ_MEDIA_VIDEO
+            )
+        } else {
+            arrayOf(Manifest.permission.READ_EXTERNAL_STORAGE)
+        }
     }
 
     val launcher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestMultiplePermissions(),
         onResult = { permissions ->
-            permissionsGranted = permissions.values.all { it }
+            permissionsGranted =
+                permissions.values.any { it } || hasAnyMediaPermission(context)
         }
     )
 
     LaunchedEffect(Unit) {
-        launcher.launch(permissionsToRequest)
+        if (!permissionsGranted) {
+            launcher.launch(permissionsToRequest)
+        }
     }
 
     LaunchedEffect(permissionsGranted) {
@@ -112,139 +146,246 @@ fun TVFilePicker(
         }
     }
 
-    LaunchedEffect(backgroundState) {
-        when (val state = backgroundState) {
-            is FetchMediaStoreLoading -> {
-                Log.d("FetchMediaStoreLoading", "FetchMediaStoreLoading")
-            }
-
-            is FetchMediaStoreSuccess -> {
-                mediaFiles = state.data
-            }
-
-            is FetchMediaStoreEmpty, is FetchMediaStoreError -> {
-                mediaFiles = emptyList()
-            }
-
-            else -> {
-                // Ignore non-media states (e.g. BackgroundSettingsLoaded) so they
-                // don't clobber an already-loaded media list.
-            }
-        }
-    }
-
-    Column(
+    Box(
         modifier = Modifier
             .fillMaxSize()
-            .padding(32.dp)
-            .focusGroup()
+            .background(TVColors.Background)
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            verticalAlignment = Alignment.CenterVertically
+        Column(
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(32.dp)
+                .focusGroup()
         ) {
-            Text(
-                text = "Select Media",
-                style = TVTypography.HeaderLarge.copy(
-                    color = TVColors.OnSurface,
-                ),
-                modifier = Modifier
-                    .weight(1f)
-                    .padding(start = 16.dp)
-            )
-        }
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically
+            ) {
+                Text(
+                    text = "Select Media",
+                    style = TVTypography.HeaderLarge.copy(
+                        color = TVColors.OnSurface,
+                    ),
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(start = 16.dp)
+                )
+            }
 
-        Spacer(modifier = Modifier.height(16.dp))
+            Spacer(modifier = Modifier.height(16.dp))
 
-        if (permissionsGranted) {
-            if (mediaFiles.isEmpty()) {
-                Box(
-                    contentAlignment = Alignment.Center,
-                    modifier = Modifier.fillMaxSize()
-                ) {
-                   Column(
-                       horizontalAlignment = Alignment.CenterHorizontally,
-                       verticalArrangement = Arrangement.Center
-                   ) {
-                       Icon(
-                           imageVector = Icons.Default.Error,
-                           contentDescription = "Video Error",
-                           tint = TVColors.OnSurface,
-                           modifier = Modifier.size(50.dp)
-                       )
-                       Spacer(modifier = Modifier.height(16.dp))
-                       Text(
-                           text = "There are no media files in your storage.",
-                           style = TVTypography.BodyLarge.copy(
-                               fontSize = 18.sp,
-                               textAlign = TextAlign.Center
-                           ),
-                           color = TVColors.OnSurface,
-                       )
-                   }
-                }
-            } else {
-                TVFileGrid(
-                    mediaFiles = mediaFiles,
-                    onMediaSelected = { mediaItem ->
-                        val backgroundType =
-                            if (mediaItem.mediaType == MediaStore.Files.FileColumns.MEDIA_TYPE_IMAGE) {
-                                BackgroundType.IMAGE
-                            } else {
-                                BackgroundType.VIDEO
-                            }
-                        backgroundVM.setLocalBackground(
-                            context,
-                            mediaItem.uri,
-                            backgroundType
-                        ) { success ->
-                            if (success) {
-                                navController.navigate("home") {
-                                    popUpTo("background_settings") { inclusive = true }
-                                }
+            if (permissionsGranted) {
+                when (val state = mediaStoreState) {
+                    is MediaStoreIdle, is MediaStoreLoading -> {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier.fillMaxSize()
+                        ) {
+                            LoadingIndicator()
+                        }
+                    }
+
+                    is MediaStoreEmpty -> {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier.fillMaxSize()
+                        ) {
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.Center
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Default.Error,
+                                    contentDescription = "No Media",
+                                    tint = TVColors.OnSurface,
+                                    modifier = Modifier.size(50.dp)
+                                )
+                                Spacer(modifier = Modifier.height(16.dp))
+                                Text(
+                                    text = "There are no media files in your storage.",
+                                    style = TVTypography.BodyLarge.copy(
+                                        fontSize = 18.sp,
+                                        textAlign = TextAlign.Center
+                                    ),
+                                    color = TVColors.OnSurface,
+                                )
                             }
                         }
                     }
-                )
+
+                    is MediaStoreError -> {
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier.fillMaxSize()
+                        ) {
+                            Text(
+                                text = state.message,
+                                style = TVTypography.BodyLarge.copy(textAlign = TextAlign.Center),
+                                color = TVColors.OnSurface
+                            )
+                        }
+                    }
+
+                    is MediaStoreSuccess -> {
+                        TVFileGrid(
+                            mediaFiles = state.data,
+                            enabled = !isSaving,
+                            onMediaSelected = { mediaItem ->
+                                if (isSaving) return@TVFileGrid
+                                isSaving = true
+                                saveError = null
+                                val backgroundType =
+                                    if (mediaItem.mediaType == MediaStore.Files.FileColumns.MEDIA_TYPE_IMAGE) {
+                                        BackgroundType.IMAGE
+                                    } else {
+                                        BackgroundType.VIDEO
+                                    }
+                                backgroundVM.setLocalBackground(
+                                    context,
+                                    mediaItem.uri,
+                                    backgroundType
+                                ) { success ->
+                                    isSaving = false
+                                    if (success) {
+                                        navController.popBackStack("home", inclusive = false)
+                                    } else {
+                                        saveError = "Failed to save selected media file."
+                                    }
+                                }
+                            }
+                        )
+                    }
+                }
+            } else {
+                val retryFocusRequester = remember { FocusRequester() }
+                var retryFocused by remember { mutableStateOf(false) }
+                var settingsFocused by remember { mutableStateOf(false) }
+
+                LaunchedEffect(Unit) {
+                    repeat(10) {
+                        val focused = runCatching { retryFocusRequester.requestFocus() }.isSuccess
+                        if (focused) return@LaunchedEffect
+                        delay(50.milliseconds)
+                    }
+                }
+
+                Box(
+                    modifier = Modifier.fillMaxSize(),
+                    contentAlignment = Alignment.Center
+                ) {
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(16.dp)
+                    ) {
+                        Text(
+                            text = "Storage permission is required to select a background. Please grant the permission.",
+                            style = TVTypography.BodyLarge,
+                            color = TVColors.OnSurface,
+                            textAlign = TextAlign.Center
+                        )
+
+                        Row(horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                            Button(
+                                onClick = { launcher.launch(permissionsToRequest) },
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = if (retryFocused) TVColors.OnSurface else TVColors.SurfaceVariant,
+                                    contentColor = if (retryFocused) TVColors.Background else TVColors.OnSurface
+                                ),
+                                modifier = Modifier
+                                    .focusRequester(retryFocusRequester)
+                                    .onFocusChanged { retryFocused = it.isFocused }
+                                    .onTvConfirm { launcher.launch(permissionsToRequest) }
+                            ) {
+                                Text("Grant Permission")
+                            }
+
+                            Button(
+                                onClick = {
+                                    val intent = Intent(
+                                        Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                        Uri.fromParts("package", context.packageName, null)
+                                    ).apply {
+                                        flags = Intent.FLAG_ACTIVITY_NEW_TASK
+                                    }
+                                    runCatching { context.startActivity(intent) }
+                                },
+                                colors = ButtonDefaults.buttonColors(
+                                    containerColor = if (settingsFocused) TVColors.OnSurface else TVColors.SurfaceVariant,
+                                    contentColor = if (settingsFocused) TVColors.Background else TVColors.OnSurface
+                                ),
+                                modifier = Modifier
+                                    .onFocusChanged { settingsFocused = it.isFocused }
+                                    .onTvConfirm {
+                                        val intent = Intent(
+                                            Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                            Uri.fromParts("package", context.packageName, null)
+                                        ).apply {
+                                            flags = Intent.FLAG_ACTIVITY_NEW_TASK
+                                        }
+                                        runCatching { context.startActivity(intent) }
+                                    }
+                            ) {
+                                Text("App Settings")
+                            }
+                        }
+                    }
+                }
             }
-        } else {
+        }
+
+        if (isSaving) {
             Box(
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(TVColors.BackgroundOverlay.copy(alpha = 0.7f)),
                 contentAlignment = Alignment.Center
             ) {
-                Text(
-                    text = "Storage permission is required to select a background. Please grant the permission.",
-                    style = TVTypography.BodyLarge,
-                    color = TVColors.OnSurface,
-                    textAlign = TextAlign.Center
-                )
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp)
+                ) {
+                    LoadingIndicator()
+                    Text(
+                        text = "Applying background...",
+                        style = TVTypography.BodyLarge,
+                        color = TVColors.OnSurface
+                    )
+                }
             }
+        }
+
+        saveError?.let { errorMsg ->
+            Text(
+                text = errorMsg,
+                style = TVTypography.BodyRegular,
+                color = TVColors.OnSurface,
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(16.dp)
+                    .background(TVColors.Surface, RoundedCornerShape(8.dp))
+                    .padding(horizontal = 16.dp, vertical = 8.dp)
+            )
         }
     }
 }
 
-@OptIn(
-    ExperimentalFoundationApi::class,
-    ExperimentalMaterial3ExpressiveApi::class,
-    ExperimentalGlideComposeApi::class
-)
+@OptIn(ExperimentalGlideComposeApi::class)
 @Composable
 fun TVFileGrid(
     mediaFiles: List<MediaItemModel>,
+    enabled: Boolean = true,
     onMediaSelected: (MediaItemModel) -> Unit,
-    backgroundVM: BackgroundSettingsViewModel = hiltViewModel()
 ) {
-    var focusedIndex by remember { mutableIntStateOf(0) }
-    val focusRequesters = remember(mediaFiles.size) {
-        List(mediaFiles.size) { FocusRequester() }
-    }
+    val firstItemFocusRequester = remember { FocusRequester() }
+    var isFirstItemFocused by remember { mutableStateOf(false) }
 
-    val backgroundState by backgroundVM.backgroundSettingsState.collectAsState()
-
-    var isSelected by remember { mutableStateOf(false) }
-
-    LaunchedEffect(Unit) {
-        focusRequesters.firstOrNull()?.requestFocus()
+    LaunchedEffect(mediaFiles.size) {
+        if (mediaFiles.isNotEmpty()) {
+            requestFocusSafely(
+                focusRequester = firstItemFocusRequester,
+                isAlreadyFocused = { isFirstItemFocused }
+            )
+        }
     }
 
     LazyVerticalGrid(
@@ -254,11 +395,11 @@ fun TVFileGrid(
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp)
     ) {
-        itemsIndexed(mediaFiles) { index, mediaItem ->
-            val isFocused = focusedIndex == index
-            val currentBackgroundPath =
-                (backgroundState as? BackgroundSettingsLoaded)?.currentBackground?.resourcePath
-            isSelected = currentBackgroundPath != null && mediaItem.path == currentBackgroundPath
+        itemsIndexed(
+            items = mediaFiles,
+            key = { _, item -> item.uri.toString() }
+        ) { index, mediaItem ->
+            var isFocused by remember { mutableStateOf(false) }
 
             Box(
                 modifier = Modifier
@@ -274,42 +415,23 @@ fun TVFileGrid(
                         color = if (isFocused) TVColors.OnSurface else Color.Transparent,
                         shape = RoundedCornerShape(8.dp)
                     )
-                    .focusRequester(focusRequesters[index])
+                    .then(if (index == 0) Modifier.focusRequester(firstItemFocusRequester) else Modifier)
                     .onFocusChanged {
-                        if (it.isFocused) focusedIndex = index
+                        isFocused = it.isFocused
+                        if (index == 0) isFirstItemFocused = it.isFocused
+                    }
+                    .onTvConfirm(enabled = enabled) {
+                        onMediaSelected(mediaItem)
                     }
                     .focusable()
-                    .onKeyEvent { keyEvent ->
-                        if (keyEvent.type == KeyEventType.KeyUp) {
-                            when (keyEvent.key) {
-                                Key.DirectionCenter, Key.Enter -> {
-                                    onMediaSelected(mediaItem)
-                                    true
-                                }
-
-                                else -> false
-                            }
-                        } else {
-                            false
-                        }
-                    }
-                    .combinedClickable(
-                        onClick = {
-                            onMediaSelected(mediaItem)
-                        }
-                    )
             ) {
-                // Video icon sits behind the frame as the fallback shown during load and
-                // if decoding fails; the opaque thumbnail covers it once ready. Glide
-                // decodes the frame from the content Uri natively, and override(256) caps
-                // the decode so 4K sources don't allocate full-resolution bitmaps per cell.
                 Box(
                     modifier = Modifier.fillMaxSize(),
                     contentAlignment = Alignment.Center
                 ) {
                     Icon(
                         imageVector = Icons.Default.VideoLibrary,
-                        contentDescription = "Video",
+                        contentDescription = "Media",
                         tint = TVColors.OnSurface,
                         modifier = Modifier.size(48.dp)
                     )
@@ -324,30 +446,7 @@ fun TVFileGrid(
                 ) { requestBuilder ->
                     requestBuilder.override(256)
                 }
-
-                if (isSelected) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .background(TVColors.OnSurfaceSecondary.copy(alpha = 0.3f)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.Check,
-                            contentDescription = "Selected",
-                            tint = TVColors.OnSurface,
-                            modifier = Modifier.size(48.dp)
-                        )
-                    }
-                }
             }
-
-        }
-    }
-
-    LaunchedEffect(Unit) {
-        if (focusRequesters.isNotEmpty()) {
-            focusRequesters.first().requestFocus()
         }
     }
 }

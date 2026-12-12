@@ -16,11 +16,14 @@ data class BackgroundSettingsLoaded(
 
 data class BackgroundSettingsError(val message: String) : BackgroundSettingsState
 
+sealed interface MediaStoreState
 
-object  FetchMediaStoreLoading: BackgroundSettingsState
+object MediaStoreIdle : MediaStoreState
 
-data class FetchMediaStoreSuccess(val data: List<MediaItemModel>): BackgroundSettingsState
+object MediaStoreLoading : MediaStoreState
 
-object FetchMediaStoreEmpty: BackgroundSettingsState
+data class MediaStoreSuccess(val data: List<MediaItemModel>) : MediaStoreState
 
-data class FetchMediaStoreError(val message: String): BackgroundSettingsState
+object MediaStoreEmpty : MediaStoreState
+
+data class MediaStoreError(val message: String) : MediaStoreState

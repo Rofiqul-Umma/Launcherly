@@ -3,40 +3,48 @@ package com.rofiq.launcherly.features.home.service
 import android.content.Context
 import com.rofiq.launcherly.features.favorite_apps.service.FavoriteAppsService
 import com.rofiq.launcherly.features.home.model.AppInfoModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 class HomeService(private val context: Context, private val favoriteAppsService: FavoriteAppsService) {
 
-    fun fetchInstalledApps(): List<AppInfoModel> {
+    suspend fun fetchInstalledApps(): List<AppInfoModel> = withContext(Dispatchers.IO) {
         val apps = mutableListOf<AppInfoModel>()
         try {
             val packageManager = context.packageManager
             val resolveInfoList = packageManager.getInstalledPackages(0)
 
             for (resolveInfo in resolveInfoList) {
-                val appInfo = resolveInfo.applicationInfo
-                if (appInfo != null) {
+                val appInfo = resolveInfo.applicationInfo ?: continue
+                val packageName = appInfo.packageName
+                if (packageName == context.packageName) continue
+
+                val launchIntent =
+                    packageManager.getLeanbackLaunchIntentForPackage(packageName)
+                        ?: packageManager.getLaunchIntentForPackage(packageName)
+                if (launchIntent != null) {
                     val appName = appInfo.loadLabel(packageManager).toString()
-                    val packageName = appInfo.packageName
                     val icon = appInfo.loadLogo(packageManager) ?: appInfo.loadIcon(packageManager)
-                    val launchIntent = packageManager.getLaunchIntentForPackage(packageName)
-                    if (launchIntent != null && packageName != context.packageName) {
-                        apps.add(AppInfoModel(appName, packageName, icon, launchIntent))
-                    }
+                    val resolvedBanner = packageManager.resolveActivity(launchIntent, 0)
+                        ?.activityInfo
+                        ?.loadBanner(packageManager)
+                        ?: appInfo.loadBanner(packageManager)
+                    apps.add(AppInfoModel(appName, packageName, icon, launchIntent, resolvedBanner))
                 }
             }
         } catch (e: Exception) {
             throw Exception("Error fetching installed apps", e)
         }
-        return apps.sortedBy { it.name.lowercase() }
+        apps.sortedBy { it.name.lowercase() }
     }
 
-    fun fetchFavoriteApps(): List<AppInfoModel> {
+    suspend fun fetchFavoriteApps(): List<AppInfoModel> = withContext(Dispatchers.IO) {
         val allApps = fetchInstalledApps()
         val favoritePackages = favoriteAppsService.getFavoriteApps().map { it.packageName }.toSet()
-        return allApps.filter { it.packageName in favoritePackages }
+        allApps.filter { it.packageName in favoritePackages }
     }
 
-    fun fetchAllApps(): List<AppInfoModel> {
+    suspend fun fetchAllApps(): List<AppInfoModel> {
         return fetchInstalledApps()
     }
 }

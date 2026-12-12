@@ -1,7 +1,9 @@
 package com.rofiq.launcherly.features.background_settings.view
 
-import android.content.Context
+import android.view.ViewGroup
 import androidx.annotation.OptIn
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
@@ -11,11 +13,11 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.core.net.toUri
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
@@ -43,13 +45,12 @@ fun DynamicBackground(
     val context = LocalContext.current.applicationContext
     val lifecycleOwner = LocalLifecycleOwner.current
     val backgroundSettingsState by backgroundVM.backgroundSettingsState.collectAsState()
-
-    // Observe the ExoPlayer instance from the ViewModel
     val exoPlayer by backgroundVM.exoPlayer.collectAsState()
+    val videoPlaybackError by backgroundVM.videoPlaybackError.collectAsState()
+    val videoFrameRendered by backgroundVM.videoFrameRendered.collectAsState()
 
-    // Determine the current background to display
-    val currentBackground = when (backgroundSettingsState) {
-        is BackgroundSettingsLoaded -> (backgroundSettingsState as BackgroundSettingsLoaded).currentBackground
+    val currentBackground = when (val state = backgroundSettingsState) {
+        is BackgroundSettingsLoaded -> state.currentBackground
         else -> null
     }
 
@@ -74,7 +75,6 @@ fun DynamicBackground(
                 Lifecycle.Event.ON_RESUME -> {
                     currentBackground?.let { background ->
                         if (background.type == BackgroundType.VIDEO) {
-                            // Ensure player is initialized and playing when resuming
                             val videoUrl = if (background.sourceType == BackgroundSourceType.URL) {
                                 GoogleDriveUtils.convertSharingUrlToDownloadUrl(background.resourcePath)
                             } else {
@@ -87,17 +87,16 @@ fun DynamicBackground(
                         }
                     }
                 }
-                Lifecycle.Event.ON_PAUSE -> {
-                    // Don't pause the player immediately to maintain the last frame
-                    // backgroundVM.pausePlayer()
-                }
+
                 Lifecycle.Event.ON_STOP -> {
-                    // Only pause when the app is fully stopped
                     backgroundVM.pausePlayer()
+                    backgroundVM.onVideoSurfaceDetached()
                 }
+
                 Lifecycle.Event.ON_DESTROY -> {
                     backgroundVM.pausePlayer()
                 }
+
                 else -> {}
             }
         }
@@ -110,55 +109,73 @@ fun DynamicBackground(
     currentBackground?.let { background ->
         when (background.type) {
             BackgroundType.VIDEO -> {
-                // Handle both URL and local video files
-              if (background.sourceType == BackgroundSourceType.LOCAL) {
-                    // For local files, we use the file path directly
-                    background.resourcePath
-                } else {
-                    // For URLs, convert Google Drive URLs if needed
-                    GoogleDriveUtils.convertSharingUrlToDownloadUrl(background.resourcePath)
-                }
-                
-                // Always show the player view, even if player is null (to avoid black screen)
-                Box(modifier = Modifier.fillMaxSize()) {
-                    AndroidView(
-                        factory = { ctx ->
-                            PlayerView(ctx).apply {
-                                exoPlayer?.let { player ->
-                                    this.player = player
-                                }
-                                useController = false
-                                resizeMode = AspectRatioFrameLayout.RESIZE_MODE_ZOOM
-                            }
-                        },
-                        update = { playerView ->
-                            exoPlayer?.let { player ->
-                                if (playerView.player != player) {
-                                    playerView.player = player
-                                }
-                                // Ensure player state is correct based on lifecycle
-                                val shouldPlay = lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)
-                                if (player.playWhenReady != shouldPlay) {
-                                     player.playWhenReady = shouldPlay
-                                }
-                            }
-                        },
-                        modifier = Modifier.fillMaxSize()
+                if (videoPlaybackError) {
+                    Image(
+                        painter = painterResource(id = R.raw.default_background_image),
+                        contentDescription = "Fallback Background",
+                        modifier = Modifier.fillMaxSize(),
+                        contentScale = ContentScale.Crop
                     )
+                } else {
+                    Box(modifier = Modifier.fillMaxSize()) {
+                        AndroidView(
+                            factory = { ctx ->
+                                backgroundVM.onVideoSurfaceDetached()
+                                PlayerView(ctx).apply {
+                                    isFocusable = false
+                                    isFocusableInTouchMode = false
+                                    descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
+                                    setShutterBackgroundColor(android.graphics.Color.TRANSPARENT)
+                                    exoPlayer?.let { player ->
+                                        this.player = player
+                                    }
+                                    useController = false
+                                    useArtwork = false
+                                    controllerAutoShow = false
+                                    setKeepContentOnPlayerReset(true)
+                                    resizeMode = AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+                                }
+                            },
+                            update = { playerView ->
+                                exoPlayer?.let { player ->
+                                    if (playerView.player != player) {
+                                        playerView.player = player
+                                    }
+                                }
+                            },
+                            onRelease = { playerView ->
+                                playerView.player = null
+                                backgroundVM.onVideoSurfaceDetached()
+                            },
+                            modifier = Modifier.fillMaxSize()
+                        )
+                        val coverAlpha by animateFloatAsState(
+                            targetValue = if (videoFrameRendered) 0f else 1f,
+                            animationSpec = tween(350),
+                            label = "videoCover"
+                        )
+                        if (coverAlpha > 0f) {
+                            Image(
+                                painter = painterResource(id = R.raw.default_background_image),
+                                contentDescription = null,
+                                modifier = Modifier
+                                    .fillMaxSize()
+                                    .graphicsLayer { alpha = coverAlpha },
+                                contentScale = ContentScale.Crop
+                            )
+                        }
+                    }
                 }
             }
 
             BackgroundType.IMAGE -> {
-                // Handle both URL and local image files
                 val imageModel: Any =
                     if (background.sourceType == BackgroundSourceType.LOCAL &&
                         LocalFileUtils.isLocalFile(background.resourcePath) &&
                         !LocalFileUtils.isAndroidResource(background.resourcePath)
                     ) {
-                        // For local files (not Android resources), load from file path
-                        "file://${background.resourcePath}".toUri()
+                        LocalFileUtils.toFileUri(background.resourcePath)
                     } else {
-                        // For URLs and Android resources
                         background.directUrl
                     }
                 GlideImage(
@@ -166,15 +183,14 @@ fun DynamicBackground(
                     contentDescription = "Background Image",
                     modifier = Modifier.fillMaxSize(),
                     contentScale = ContentScale.Crop,
-                    loading = placeholder(R.drawable.background_auth),
-                    failure = placeholder(R.drawable.background_auth)
+                    loading = placeholder(R.raw.default_background_image),
+                    failure = placeholder(R.raw.default_background_image)
                 )
             }
         }
     } ?: run {
-        // Fallback to default background if currentBackground is null
         Image(
-            painter = painterResource(id = R.drawable.background_auth),
+            painter = painterResource(id = R.raw.default_background_image),
             contentDescription = "Default Background",
             modifier = Modifier.fillMaxSize(),
             contentScale = ContentScale.Crop

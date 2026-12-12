@@ -5,21 +5,26 @@ import android.net.ConnectivityManager
 import android.net.Network
 import android.net.NetworkCapabilities
 import android.net.NetworkRequest
-import android.os.Build
-import androidx.annotation.RequiresExtension
-import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.launch
-import java.net.HttpURLConnection
-import java.net.URL
 import javax.inject.Inject
 
 class CheckInternetService @Inject constructor(private val context: Context) {
 
-    fun registerInternetCallback(onStatusChanged: (Boolean) -> Unit) {
-        try {
+    fun registerInternetCallback(onStatusChanged: (Boolean) -> Unit): (() -> Unit)? {
+        return try {
             val connectivityManager =
                 context.getSystemService(Context.CONNECTIVITY_SERVICE) as ConnectivityManager
+
+            val activeNetworks = mutableSetOf<Network>()
+            val lock = Any()
+
+            val activeNetwork = connectivityManager.activeNetwork
+            val initialCaps = activeNetwork?.let { connectivityManager.getNetworkCapabilities(it) }
+            val initiallyConnected =
+                initialCaps?.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) == true
+            if (initiallyConnected) {
+                activeNetwork?.let { synchronized(lock) { activeNetworks.add(it) } }
+            }
+            onStatusChanged(initiallyConnected)
 
             val request = NetworkRequest.Builder()
                 .addCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
@@ -28,29 +33,52 @@ class CheckInternetService @Inject constructor(private val context: Context) {
                 .addTransportType(NetworkCapabilities.TRANSPORT_ETHERNET)
                 .build()
 
-            connectivityManager.registerNetworkCallback(
-                request,
-                object : ConnectivityManager.NetworkCallback() {
-
-                    override fun onAvailable(network: Network) {
-                        onStatusChanged(true)
+            val callback = object : ConnectivityManager.NetworkCallback() {
+                override fun onAvailable(network: Network) {
+                    val hasAny = synchronized(lock) {
+                        activeNetworks.add(network)
+                        activeNetworks.isNotEmpty()
                     }
-
-                    override fun onLost(network: Network) {
-                        onStatusChanged(false)
-                    }
-
-                    override fun onUnavailable() {
-                        onStatusChanged(false)
-                    }
-
-                    override fun onBlockedStatusChanged(network: Network, blocked: Boolean) {
-                        onStatusChanged(!blocked)
-                    }
+                    onStatusChanged(hasAny)
                 }
-            )
+
+                override fun onLost(network: Network) {
+                    val hasAny = synchronized(lock) {
+                        activeNetworks.remove(network)
+                        activeNetworks.isNotEmpty()
+                    }
+                    onStatusChanged(hasAny)
+                }
+
+                override fun onUnavailable() {
+                    val hasAny = synchronized(lock) { activeNetworks.isNotEmpty() }
+                    onStatusChanged(hasAny)
+                }
+
+                override fun onCapabilitiesChanged(
+                    network: Network,
+                    networkCapabilities: NetworkCapabilities
+                ) {
+                    val hasInternet =
+                        networkCapabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET)
+                    val hasAny = synchronized(lock) {
+                        if (hasInternet) activeNetworks.add(network)
+                        else activeNetworks.remove(network)
+                        activeNetworks.isNotEmpty()
+                    }
+                    onStatusChanged(hasAny)
+                }
+            }
+
+            connectivityManager.registerNetworkCallback(request, callback)
+            val unregister: () -> Unit = {
+                runCatching { connectivityManager.unregisterNetworkCallback(callback) }
+            }
+            unregister
         } catch (e: Exception) {
             e.printStackTrace()
+            onStatusChanged(false)
+            null
         }
     }
 }

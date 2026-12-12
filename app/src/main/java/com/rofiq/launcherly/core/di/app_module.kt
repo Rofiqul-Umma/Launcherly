@@ -11,6 +11,7 @@ import com.rofiq.launcherly.features.favorite_apps.service.FavoriteAppsService
 import com.rofiq.launcherly.features.fetch_date_time.service.FetchDateTimeService
 import com.rofiq.launcherly.features.generate_video_thumbnails.service.GenerateVideoThumbnailsService
 import com.rofiq.launcherly.features.home.service.HomeService
+import com.rofiq.launcherly.features.home_layout.service.HomeWidgetSettingsService
 import com.rofiq.launcherly.features.launch_app.service.LaunchAppService
 import dagger.Module
 import dagger.Provides
@@ -39,6 +40,12 @@ object AppModule {
     @Singleton
     fun provideClockSettingsService(sharedPrefs: SharedPrefsHelper): ClockSettingsService {
         return ClockSettingsService(sharedPrefs)
+    }
+
+    @Provides
+    @Singleton
+    fun provideHomeWidgetSettingsService(sharedPrefs: SharedPrefsHelper): HomeWidgetSettingsService {
+        return HomeWidgetSettingsService(sharedPrefs)
     }
 
     @Provides

@@ -7,11 +7,12 @@ import com.rofiq.launcherly.features.favorite_apps.service.FavoriteAppsService
 import com.rofiq.launcherly.features.home.model.AppInfoModel
 import com.rofiq.launcherly.features.home.service.HomeService
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.cancel
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import javax.inject.Inject
 
 interface FavoriteAppsState
@@ -54,37 +55,28 @@ class FavoriteAppsViewModel @Inject constructor(
     private val _allAppsState = MutableStateFlow<AllAppsState>(AllAppsInitialState)
     val allAppsState: StateFlow<AllAppsState> = _allAppsState.asStateFlow()
 
-    fun emitFavoriteAppsState(state: FavoriteAppsState) {
-        viewModelScope.launch {
-            _favoriteAppsState.emit(state)
-        }
-    }
-
-    fun emitAllAppsState(state: AllAppsState) {
-        viewModelScope.launch {
-            _allAppsState.emit(state)
-        }
-    }
-
     fun fetchFavoriteApps() {
         viewModelScope.launch {
             try {
-                val apps = favoriteAppsService.getFavoriteApps()
-                emitFavoriteAppsState(FavoriteAppsLoadedState(apps))
+                val apps = withContext(Dispatchers.IO) {
+                    favoriteAppsService.getFavoriteApps()
+                }
+                _favoriteAppsState.value = FavoriteAppsLoadedState(apps)
             } catch (e: Exception) {
-                emitFavoriteAppsState(FavoriteAppsErrorState(e.message ?: "Error fetching favorite apps"))
+                _favoriteAppsState.value =
+                    FavoriteAppsErrorState(e.message ?: "Error fetching favorite apps")
             }
         }
     }
 
     fun fetchAllApps() {
         viewModelScope.launch {
-            emitAllAppsState(AllAppsLoadingState)
+            _allAppsState.value = AllAppsLoadingState
             try {
                 val apps = homeService.fetchAllApps()
-                emitAllAppsState(AllAppsLoadedState(apps))
+                _allAppsState.value = AllAppsLoadedState(apps)
             } catch (e: Exception) {
-                emitAllAppsState(AllAppsErrorState(e.message ?: "Error fetching apps"))
+                _allAppsState.value = AllAppsErrorState(e.message ?: "Error fetching apps")
             }
         }
     }
@@ -92,11 +84,15 @@ class FavoriteAppsViewModel @Inject constructor(
     fun addFavoriteApp(app: AppInfoModel) {
         viewModelScope.launch {
             try {
-                val favoriteApp = FavoriteAppModel(app.packageName, app.name)
-                favoriteAppsService.addFavoriteApp(favoriteApp)
-                fetchFavoriteApps() // Refresh the favorite apps list
+                val apps = withContext(Dispatchers.IO) {
+                    val favoriteApp = FavoriteAppModel(app.packageName, app.name)
+                    favoriteAppsService.addFavoriteApp(favoriteApp)
+                    favoriteAppsService.getFavoriteApps()
+                }
+                _favoriteAppsState.value = FavoriteAppsLoadedState(apps)
             } catch (e: Exception) {
-                emitFavoriteAppsState(FavoriteAppsErrorState(e.message ?: "Error adding favorite app"))
+                _favoriteAppsState.value =
+                    FavoriteAppsErrorState(e.message ?: "Error adding favorite app")
             }
         }
     }
@@ -104,16 +100,15 @@ class FavoriteAppsViewModel @Inject constructor(
     fun removeFavoriteApp(packageName: String) {
         viewModelScope.launch {
             try {
-                favoriteAppsService.removeFavoriteApp(packageName)
-                fetchFavoriteApps() // Refresh the favorite apps list
+                val apps = withContext(Dispatchers.IO) {
+                    favoriteAppsService.removeFavoriteApp(packageName)
+                    favoriteAppsService.getFavoriteApps()
+                }
+                _favoriteAppsState.value = FavoriteAppsLoadedState(apps)
             } catch (e: Exception) {
-                emitFavoriteAppsState(FavoriteAppsErrorState(e.message ?: "Error removing favorite app"))
+                _favoriteAppsState.value =
+                    FavoriteAppsErrorState(e.message ?: "Error removing favorite app")
             }
         }
-    }
-
-    override fun onCleared() {
-        super.onCleared()
-        viewModelScope.coroutineContext.cancel()
     }
 }

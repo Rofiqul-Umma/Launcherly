@@ -1,7 +1,5 @@
 package com.rofiq.launcherly.features.auth.view_model
 
-import android.os.Message
-
 interface AuthState
 
 // initial state
@@ -14,4 +12,7 @@ object AuthLoading : AuthState
 object AuthAuthenticated : AuthState
 
 // unauthenticated state
-data class AuthUnauthenticated(val message: String) : AuthState
+data class AuthUnauthenticated(
+    val message: String,
+    val eventId: Long = System.nanoTime()
+) : AuthState

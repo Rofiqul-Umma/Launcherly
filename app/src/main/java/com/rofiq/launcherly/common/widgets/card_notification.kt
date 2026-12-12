@@ -31,11 +31,16 @@ import com.rofiq.launcherly.common.text_style.TVTypography
 import kotlinx.coroutines.delay
 
 @Composable
-fun CardNotification( message: String, icon: ImageVector, durationMillis: Long = 3000){
+fun CardNotification(
+    message: String,
+    icon: ImageVector,
+    durationMillis: Long = 3000,
+    eventId: Long = 0L,
+) {
+    var visible by remember(message, eventId) { mutableStateOf(true) }
 
-    var visible by remember { mutableStateOf(true) }
-
-    LaunchedEffect(Unit) {
+    LaunchedEffect(message, eventId) {
+        visible = true
         delay(durationMillis)
         visible = false
     }

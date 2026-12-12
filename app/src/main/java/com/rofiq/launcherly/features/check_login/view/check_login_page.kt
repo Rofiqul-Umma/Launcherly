@@ -35,7 +35,11 @@ fun CheckLoginPage(
     authVM: AuthViewModel = hiltViewModel()
 ) {
     val authState by authVM.authState.collectAsState()
-    
+
+    LaunchedEffect(Unit) {
+        authVM.checkLogin()
+    }
+
     LaunchedEffect(authState) {
         when (authState) {
             is AuthLoading -> {

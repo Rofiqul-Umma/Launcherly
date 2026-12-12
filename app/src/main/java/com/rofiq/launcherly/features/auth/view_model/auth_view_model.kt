@@ -4,68 +4,73 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.rofiq.launcherly.features.auth.model.UserModel
 import com.rofiq.launcherly.features.auth.service.AuthService
-import com.rofiq.launcherly.features.fetch_date_time.view_model.FetchDateTimeInitial
-import com.rofiq.launcherly.features.fetch_date_time.view_model.FetchDateTimeState
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.cancel
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import java.util.concurrent.atomic.AtomicLong
 import javax.inject.Inject
 
 @HiltViewModel
-class AuthViewModel @Inject constructor(val service: AuthService): ViewModel() {
+class AuthViewModel @Inject constructor(val service: AuthService) : ViewModel() {
 
     private val _authState = MutableStateFlow<AuthState>(AuthInitial)
     val authState: StateFlow<AuthState> = _authState.asStateFlow()
-
-    fun emit(state: AuthState){
-        viewModelScope.launch {
-            _authState.emit(state)
-        }
-    }
-
-    init {
-        checkLogin()
-    }
+    private val errorCounter = AtomicLong(0L)
 
     fun checkLogin() {
         viewModelScope.launch {
-            emit(AuthLoading)
+            _authState.value = AuthLoading
             val response = service.checkLogin()
-            if (response.isSuccess) emit(AuthAuthenticated)
-            else emit(AuthUnauthenticated("Device unauthenticated, please register first to continue"))
+            _authState.value = if (response.isSuccess) {
+                AuthAuthenticated
+            } else {
+                AuthUnauthenticated(
+                    message = "Device unauthenticated, please register first to continue",
+                    eventId = errorCounter.incrementAndGet()
+                )
+            }
         }
     }
 
     fun signIn(username: String) {
-       viewModelScope.launch {
-           try {
-               emit(AuthLoading)
+        viewModelScope.launch {
+            try {
+                val trimmed = username.trim()
+                if (trimmed.isEmpty()) {
+                    _authState.value = AuthUnauthenticated(
+                        message = "Access code cannot be empty",
+                        eventId = errorCounter.incrementAndGet()
+                    )
+                    return@launch
+                }
 
-               if (username != "KURA1234") {
-                   emit(AuthUnauthenticated("Invalid Access code"))
-                   return@launch
-               }
+                if (trimmed != "KURA1234") {
+                    _authState.value = AuthUnauthenticated(
+                        message = "Invalid Access code",
+                        eventId = errorCounter.incrementAndGet()
+                    )
+                    return@launch
+                }
 
-               if(username.trim().isEmpty()){
-                   emit(AuthUnauthenticated("Access code cannot be empty"))
-                   return@launch
-               }
-
-               val user = UserModel(username)
-               val response = service.signIn(user)
-               if (response.isSuccess) emit(AuthAuthenticated)
-               else emit(AuthUnauthenticated("Device unauthenticated, please register first to continue"))
-           } catch (e: Exception){
-               emit(AuthUnauthenticated(e.message ?: "Error Sign In: Something went wrong"))
-           }
-       }
-    }
-
-    override fun onCleared() {
-        super.onCleared()
-        viewModelScope.coroutineContext.cancel()
+                _authState.value = AuthLoading
+                val user = UserModel(trimmed)
+                val response = service.signIn(user)
+                _authState.value = if (response.isSuccess) {
+                    AuthAuthenticated
+                } else {
+                    AuthUnauthenticated(
+                        message = "Device unauthenticated, please register first to continue",
+                        eventId = errorCounter.incrementAndGet()
+                    )
+                }
+            } catch (e: Exception) {
+                _authState.value = AuthUnauthenticated(
+                    message = e.message ?: "Error Sign In: Something went wrong",
+                    eventId = errorCounter.incrementAndGet()
+                )
+            }
+        }
     }
 }

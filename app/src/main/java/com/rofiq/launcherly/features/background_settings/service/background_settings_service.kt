@@ -53,8 +53,8 @@ class BackgroundSettingsService @Inject constructor(
             )
 
             return@withContext BackgroundSetting(
-                type = BackgroundType.valueOf(typeStr),
-                sourceType = BackgroundSourceType.valueOf(sourceTypeStr),
+                type = runCatching { BackgroundType.valueOf(typeStr) }.getOrDefault(BackgroundType.VIDEO),
+                sourceType = runCatching { BackgroundSourceType.valueOf(sourceTypeStr) }.getOrDefault(BackgroundSourceType.URL),
                 resourcePath = path,
                 name = name
             )
@@ -108,24 +108,28 @@ class BackgroundSettingsService @Inject constructor(
         }
     }
 
-    fun fetchFileFromMediaStore(): List<MediaItemModel> {
+    suspend fun fetchFileFromMediaStore(): List<MediaItemModel> = withContext(Dispatchers.IO) {
         // Query the dedicated Images and Video collections separately. On Android 13+
         // the granular READ_MEDIA_IMAGES / READ_MEDIA_VIDEO permissions only grant
         // visibility into these collections, not the aggregated MediaStore.Files table.
         val mediaList = mutableListOf<MediaItemModel>()
         for (volumeName in getMediaVolumeNames()) {
-            queryMediaCollection(
-                MediaStore.Images.Media.getContentUri(volumeName),
-                MediaStore.Files.FileColumns.MEDIA_TYPE_IMAGE,
-                mediaList
-            )
-            queryMediaCollection(
-                MediaStore.Video.Media.getContentUri(volumeName),
-                MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO,
-                mediaList
-            )
+            runCatching {
+                queryMediaCollection(
+                    MediaStore.Images.Media.getContentUri(volumeName),
+                    MediaStore.Files.FileColumns.MEDIA_TYPE_IMAGE,
+                    mediaList
+                )
+            }
+            runCatching {
+                queryMediaCollection(
+                    MediaStore.Video.Media.getContentUri(volumeName),
+                    MediaStore.Files.FileColumns.MEDIA_TYPE_VIDEO,
+                    mediaList
+                )
+            }
         }
-        return mediaList
+        mediaList
     }
 
     /**

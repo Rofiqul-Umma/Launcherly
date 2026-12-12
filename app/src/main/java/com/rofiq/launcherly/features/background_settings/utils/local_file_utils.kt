@@ -20,31 +20,37 @@ object LocalFileUtils {
     fun copyFileToInternalStorage(context: Context, uri: Uri): String? {
         return try {
             val contentResolver: ContentResolver = context.contentResolver
-            val fileName = getFileName(contentResolver, uri) ?: "background_file"
-            
+            val rawName = getFileName(contentResolver, uri) ?: "background_file"
+            val sanitizedName = File(rawName).name.ifBlank { "background_file" }
+
             // Create directory for background files if it doesn't exist
             val backgroundDir = File(context.filesDir, "backgrounds")
             if (!backgroundDir.exists()) {
                 backgroundDir.mkdirs()
-            }
-            
-            // Create destination file
-            val destFile = File(backgroundDir, fileName)
-            
-            // Copy file
-            contentResolver.openInputStream(uri)?.use { inputStream ->
-                FileOutputStream(destFile).use { outputStream ->
-                    inputStream.copyTo(outputStream)
+            } else {
+                // Clean up previously copied local backgrounds to avoid exhausting low TV storage
+                backgroundDir.listFiles()?.forEach { existing ->
+                    runCatching { existing.delete() }
                 }
             }
-            
+
+            // Create destination file
+            val destFile = File(backgroundDir, sanitizedName)
+
+            val inputStream = contentResolver.openInputStream(uri) ?: return null
+            inputStream.use { input ->
+                FileOutputStream(destFile).use { output ->
+                    input.copyTo(output)
+                }
+            }
+
             destFile.absolutePath
         } catch (e: Exception) {
             Log.e(TAG, "Error copying file to internal storage", e)
             null
         }
     }
-    
+
     /**
      * Gets the file name from a content URI
      */
@@ -52,7 +58,7 @@ object LocalFileUtils {
         return try {
             contentResolver.query(uri, null, null, null, null)?.use { cursor ->
                 val nameIndex = cursor.getColumnIndex(OpenableColumns.DISPLAY_NAME)
-                if (cursor.moveToFirst()) {
+                if (nameIndex >= 0 && cursor.moveToFirst()) {
                     cursor.getString(nameIndex)
                 } else {
                     null
@@ -63,6 +69,11 @@ object LocalFileUtils {
             null
         }
     }
+
+    /**
+     * Converts a raw local file path into a properly encoded file:// Uri.
+     */
+    fun toFileUri(path: String): Uri = Uri.fromFile(File(path))
     
     /**
      * Checks if a file path is a local file (not a URL)
