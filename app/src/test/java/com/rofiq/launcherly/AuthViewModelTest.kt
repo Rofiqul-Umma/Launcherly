@@ -2,6 +2,8 @@ package com.rofiq.launcherly
 
 import com.rofiq.launcherly.features.auth.model.AuthUser
 import com.rofiq.launcherly.features.auth.service.AuthGateway
+import com.rofiq.launcherly.features.auth.service.createHashedNonce
+import com.rofiq.launcherly.features.auth.service.formatFirebaseAuthError
 import com.rofiq.launcherly.features.auth.view_model.AuthAuthenticated
 import com.rofiq.launcherly.features.auth.view_model.AuthGuest
 import com.rofiq.launcherly.features.auth.view_model.AuthInitial
@@ -150,6 +152,34 @@ class AuthViewModelTest {
         assertTrue(!fakeGateway.isGuestMode())
         val state = viewModel.authState.value as AuthUnauthenticated
         assertEquals("Signed out", state.message)
+    }
+
+    @Test
+    fun `createHashedNonce returns 64-char hex sha256 and varies per invocation`() {
+        val known = createHashedNonce("abc")
+        assertEquals("ba7816bf8f01cfea414140de5dae2223b00361a396177a9cb410ff61f20015ad", known)
+        assertEquals(64, known.length)
+
+        val first = createHashedNonce()
+        val second = createHashedNonce()
+        assertEquals(64, first.length)
+        assertEquals(64, second.length)
+        assertNotEquals(first, second)
+    }
+
+    @Test
+    fun `formatFirebaseAuthError rewrites stale token errors and preserves normal errors`() {
+        val staleError = IllegalStateException(
+            "The supplied auth credential is incorrect, malformed or has expired. [ ID Token issued at 1797153550 is stale to sign-in. ]"
+        )
+        assertEquals(
+            "Google sign-in token expired. Make sure your TV's Date & Time is set to Automatic, then try signing in again.",
+            formatFirebaseAuthError(staleError)
+        )
+
+        assertEquals("Network error", formatFirebaseAuthError(IllegalStateException("Network error")))
+        assertEquals("Google sign-in failed", formatFirebaseAuthError(IllegalStateException("   ")))
+        assertEquals("Google sign-in failed", formatFirebaseAuthError(RuntimeException()))
     }
 }
 

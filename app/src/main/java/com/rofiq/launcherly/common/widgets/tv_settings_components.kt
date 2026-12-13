@@ -34,6 +34,7 @@ import com.rofiq.launcherly.features.home_layout.model.LauncherThemeStyle
 fun tvSettingsBackgroundColor(launcherTheme: LauncherThemeStyle): Color = when (launcherTheme) {
     LauncherThemeStyle.TIZEN_OS -> Color(0xFF0D0F14)
     LauncherThemeStyle.FIRE_TV -> Color(0xFF0B0E14)
+    LauncherThemeStyle.ZEN_MODE -> TVColors.ZenSumiInk
     LauncherThemeStyle.GLASSMORPHISM -> TVColors.Background
 }
 

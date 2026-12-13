@@ -248,16 +248,23 @@ fun FavoriteAppItem(
 
     val isTizenTheme = launcherTheme == LauncherThemeStyle.TIZEN_OS
     val isFireTvTheme = launcherTheme == LauncherThemeStyle.FIRE_TV
-    val isOnLightSurface = (isTizenTheme || isFireTvTheme) && isFocused
+    val isZenTheme = launcherTheme == LauncherThemeStyle.ZEN_MODE
+    val isOnLightSurface = (isTizenTheme || isFireTvTheme || isZenTheme) && isFocused
 
     val containerColor = when {
+        isZenTheme && isFocused -> TVColors.ZenWarmIvory
         isOnLightSurface -> Color(0xFFF8FAFC)
+        isZenTheme -> TVColors.ZenWarmStone.copy(alpha = 0.90f)
         isTizenTheme -> Color(0xFF1A1E26).copy(alpha = 0.88f)
         isFireTvTheme -> Color(0xFF141922).copy(alpha = 0.90f)
         isFocused -> TVColors.SurfaceVariant
         else -> TVColors.Surface.copy(alpha = 0.72f)
     }
-    val textColor = if (isOnLightSurface) Color(0xFF0B0E14) else TVColors.OnSurface
+    val textColor = when {
+        isZenTheme && isFocused -> TVColors.ZenSumiInk
+        isOnLightSurface -> Color(0xFF0B0E14)
+        else -> TVColors.OnSurface
+    }
     val starTint = when {
         isFavorite && isOnLightSurface -> Color(0xFFCA8A04)
         isFavorite -> Color(0xFFFACC15)
@@ -284,7 +291,7 @@ fun FavoriteAppItem(
             .drawWithContent {
                 drawContent()
                 val alpha = borderAlphaState.value
-                if (alpha > 0.01f && !isTizenTheme && !isFireTvTheme) {
+                if (alpha > 0.01f && !isTizenTheme && !isFireTvTheme && !isZenTheme) {
                     val cornerPx = 14.dp.toPx()
                     drawRoundRect(
                         color = TVColors.OnSurface.copy(alpha = alpha),

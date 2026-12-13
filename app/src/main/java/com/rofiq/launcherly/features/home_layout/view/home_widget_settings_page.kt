@@ -176,6 +176,7 @@ fun HomeWidgetSettingsContent(
 ) {
     val isTizen = settings.launcherTheme == LauncherThemeStyle.TIZEN_OS
     val isFireTv = settings.launcherTheme == LauncherThemeStyle.FIRE_TV
+    val isZen = settings.launcherTheme == LauncherThemeStyle.ZEN_MODE
     val clockVisible = !clockSettings.hideDateTime
     var showResetConfirm by remember { mutableStateOf(false) }
     var toastMessage by remember { mutableStateOf<String?>(null) }
@@ -333,7 +334,7 @@ fun HomeWidgetSettingsContent(
                     )
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
-                        text = "Choose Glassmorphism, Tizen TV OS, or Fire TV, styles & positions",
+                        text = "Choose Glassmorphism, Tizen TV OS, Fire TV, or Zen Mode styles & positions",
                         style = TVTypography.BodyRegular.copy(
                             color = TVColors.OnSurfaceVariant,
                             fontSize = 14.sp
@@ -389,6 +390,7 @@ fun HomeWidgetSettingsContent(
                         item = item,
                         isTizenTheme = isTizen,
                         isFireTvTheme = isFireTv,
+                        isZenTheme = isZen,
                         focusRequester = if (index == 0) firstFocusRequester else null,
                         onFirstFocusChanged = if (index == 0) {
                             { isFirstFocused = it }
@@ -444,6 +446,7 @@ private fun LiveTvLayoutPreview(
 ) {
     val isTizen = settings.launcherTheme == LauncherThemeStyle.TIZEN_OS
     val isFireTv = settings.launcherTheme == LauncherThemeStyle.FIRE_TV
+    val isZen = settings.launcherTheme == LauncherThemeStyle.ZEN_MODE
     val menuCentered = settings.menuRowPosition == MenuRowPosition.BOTTOM_CENTER ||
         settings.menuRowPosition == MenuRowPosition.CENTER_BAND
 
@@ -462,14 +465,18 @@ private fun LiveTvLayoutPreview(
             .clip(RoundedCornerShape(16.dp))
             .background(
                 Brush.linearGradient(
-                    colors = if (isFireTv) {
-                        listOf(
+                    colors = when {
+                        isFireTv -> listOf(
                             Color(0xFF141A24),
                             Color(0xFF0C1018),
                             Color(0xFF080B10)
                         )
-                    } else {
-                        listOf(
+                        isZen -> listOf(
+                            Color(0xFF1E1C18),
+                            Color(0xFF151310),
+                            TVColors.ZenWarmUmber
+                        )
+                        else -> listOf(
                             Color(0xFF1F242D),
                             Color(0xFF12151B),
                             Color(0xFF0A0C10)
@@ -521,23 +528,41 @@ private fun LiveTvLayoutPreview(
                     .padding(14.dp)
             ) {
                 if (!isTizen) {
-                    Box(
-                        modifier = Modifier
-                            .align(
-                                when (settings.clockPosition) {
-                                    ClockWidgetPosition.TOP_RIGHT -> Alignment.TopStart
-                                    ClockWidgetPosition.CENTER -> if (isFireTv) Alignment.TopCenter else Alignment.TopEnd
-                                    else -> Alignment.TopEnd
-                                }
-                            )
-                            .width(if (isFireTv) 76.dp else 68.dp)
-                            .height(14.dp)
-                            .background(
-                                if (isFireTv) Color(0xFF121722).copy(alpha = 0.90f) else Color.White.copy(alpha = 0.14f),
-                                CircleShape
-                            )
-                            .border(0.75.dp, Color.White.copy(alpha = 0.25f), CircleShape)
-                    )
+                    val barAlign = when (settings.clockPosition) {
+                        ClockWidgetPosition.TOP_RIGHT -> Alignment.TopStart
+                        ClockWidgetPosition.CENTER -> if (isFireTv) Alignment.TopCenter else Alignment.TopEnd
+                        else -> Alignment.TopEnd
+                    }
+                    if (isZen) {
+                        Row(
+                            horizontalArrangement = Arrangement.spacedBy(5.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                            modifier = Modifier
+                                .align(barAlign)
+                                .padding(top = 3.dp)
+                        ) {
+                            repeat(3) {
+                                Box(
+                                    modifier = Modifier
+                                        .width(14.dp)
+                                        .height(4.dp)
+                                        .background(TVColors.ZenWarmIvory.copy(alpha = 0.40f), CircleShape)
+                                )
+                            }
+                        }
+                    } else {
+                        Box(
+                            modifier = Modifier
+                                .align(barAlign)
+                                .width(if (isFireTv) 76.dp else 68.dp)
+                                .height(14.dp)
+                                .background(
+                                    if (isFireTv) Color(0xFF121722).copy(alpha = 0.90f) else Color.White.copy(alpha = 0.14f),
+                                    CircleShape
+                                )
+                                .border(0.75.dp, Color.White.copy(alpha = 0.25f), CircleShape)
+                        )
+                    }
                 }
 
                 // Match actual Home layout rules for clock + menu row positioning
@@ -620,17 +645,18 @@ private fun PreviewClockWidget(
 
         ClockWidgetStyle.MINIMAL,
         ClockWidgetStyle.BOLD_HERO,
-        ClockWidgetStyle.AMBIENT_ACCENT -> Modifier
+        ClockWidgetStyle.AMBIENT_ACCENT,
+        ClockWidgetStyle.ZEN_SERENE -> Modifier
     }
 
     val timeFontSize = when (clockStyle) {
-        ClockWidgetStyle.BOLD_HERO, ClockWidgetStyle.AMBIENT_ACCENT -> 18.sp
+        ClockWidgetStyle.BOLD_HERO, ClockWidgetStyle.AMBIENT_ACCENT, ClockWidgetStyle.ZEN_SERENE -> 18.sp
         ClockWidgetStyle.COMPACT_PILL -> 10.sp
         else -> 13.sp
     }
     val timeWeight = when (clockStyle) {
         ClockWidgetStyle.BOLD_HERO, ClockWidgetStyle.AMBIENT_ACCENT -> FontWeight.Bold
-        ClockWidgetStyle.MINIMAL -> FontWeight.Light
+        ClockWidgetStyle.MINIMAL, ClockWidgetStyle.ZEN_SERENE -> FontWeight.Light
         else -> FontWeight.Medium
     }
 
@@ -663,11 +689,20 @@ private fun PreviewClockWidget(
             ) {
                 Text(
                     text = timeSample,
-                    color = Color.White,
+                    color = if (clockStyle == ClockWidgetStyle.ZEN_SERENE) TVColors.ZenWarmIvory else Color.White,
                     fontSize = timeFontSize,
                     fontWeight = timeWeight,
                     maxLines = 1
                 )
+                if (clockStyle == ClockWidgetStyle.ZEN_SERENE) {
+                    Box(
+                        modifier = Modifier
+                            .padding(horizontal = 2.dp)
+                            .width(1.dp)
+                            .height(12.dp)
+                            .background(TVColors.ZenSoftSage, CircleShape)
+                    )
+                }
                 if (dateStyle != DateWidgetStyle.HIDDEN) {
                     Text(
                         text = dateSample,
@@ -682,11 +717,20 @@ private fun PreviewClockWidget(
             Column {
                 Text(
                     text = timeSample,
-                    color = Color.White,
+                    color = if (clockStyle == ClockWidgetStyle.ZEN_SERENE) TVColors.ZenWarmIvory else Color.White,
                     fontSize = timeFontSize,
                     fontWeight = timeWeight,
                     maxLines = 1
                 )
+                if (clockStyle == ClockWidgetStyle.ZEN_SERENE) {
+                    Box(
+                        modifier = Modifier
+                            .padding(vertical = 2.dp)
+                            .width(12.dp)
+                            .height(1.dp)
+                            .background(TVColors.ZenSoftSage, CircleShape)
+                    )
+                }
                 if (dateStyle != DateWidgetStyle.HIDDEN) {
                     val chipMod = if (dateStyle == DateWidgetStyle.GLASS_CHIP) {
                         Modifier
@@ -742,27 +786,34 @@ private fun PreviewMenuRowWidget(
                 MenuRowStyle.ROUNDED_CARDS -> RoundedCornerShape(7.dp)
                 MenuRowStyle.TIZEN_SQUIRCLE -> TizenSquircleShape
                 MenuRowStyle.FIRE_TV_BANNER -> RoundedCornerShape(4.dp)
+                MenuRowStyle.ZEN_STONE -> RoundedCornerShape(7.dp)
                 MenuRowStyle.FLOATING_DOCK, MenuRowStyle.MINIMAL_ICONS -> CircleShape
             }
             val tileW = when (menuRowStyle) {
                 MenuRowStyle.GLASS_RECT, MenuRowStyle.ROUNDED_CARDS, MenuRowStyle.FIRE_TV_BANNER -> 46.dp
                 MenuRowStyle.TIZEN_SQUIRCLE -> 32.dp
+                MenuRowStyle.ZEN_STONE -> 28.dp
                 MenuRowStyle.FLOATING_DOCK, MenuRowStyle.MINIMAL_ICONS -> 26.dp
             }
             val tileH = when (menuRowStyle) {
                 MenuRowStyle.GLASS_RECT, MenuRowStyle.ROUNDED_CARDS, MenuRowStyle.FIRE_TV_BANNER -> 30.dp
                 MenuRowStyle.TIZEN_SQUIRCLE -> 32.dp
+                MenuRowStyle.ZEN_STONE -> 28.dp
                 MenuRowStyle.FLOATING_DOCK, MenuRowStyle.MINIMAL_ICONS -> 26.dp
             }
-            val fillAlpha = when {
-                isFirst -> 0.30f
-                menuRowStyle == MenuRowStyle.MINIMAL_ICONS -> 0f
-                else -> 0.12f
+            val fillColor = when {
+                menuRowStyle == MenuRowStyle.ZEN_STONE && isFirst -> Color(0xFF28241F)
+                menuRowStyle == MenuRowStyle.ZEN_STONE -> TVColors.ZenWarmStone
+                isFirst -> Color.White.copy(alpha = 0.30f)
+                menuRowStyle == MenuRowStyle.MINIMAL_ICONS -> Color.Transparent
+                else -> Color.White.copy(alpha = 0.12f)
             }
-            val borderAlpha = when {
-                isFirst -> 0.88f
-                menuRowStyle == MenuRowStyle.MINIMAL_ICONS -> 0f
-                else -> 0.24f
+            val borderColor = when {
+                menuRowStyle == MenuRowStyle.ZEN_STONE && isFirst -> TVColors.ZenWarmIvory
+                menuRowStyle == MenuRowStyle.ZEN_STONE -> TVColors.ZenWarmIvory.copy(alpha = 0.18f)
+                isFirst -> Color.White.copy(alpha = 0.88f)
+                menuRowStyle == MenuRowStyle.MINIMAL_ICONS -> Color.Transparent
+                else -> Color.White.copy(alpha = 0.24f)
             }
 
             Column(horizontalAlignment = Alignment.Start) {
@@ -771,12 +822,12 @@ private fun PreviewMenuRowWidget(
                     modifier = Modifier
                         .width(tileW)
                         .height(tileH)
-                        .background(Color.White.copy(alpha = fillAlpha), tileShape)
+                        .background(fillColor, tileShape)
                         .then(
-                            if (borderAlpha > 0f) {
+                            if (borderColor.alpha > 0f) {
                                 Modifier.border(
                                     width = if (isFirst) 1.2.dp else 0.75.dp,
-                                    color = Color.White.copy(alpha = borderAlpha),
+                                    color = borderColor,
                                     shape = tileShape
                                 )
                             } else {
@@ -800,6 +851,7 @@ private fun WidgetOptionCardRow(
     item: WidgetOptionRow,
     isTizenTheme: Boolean,
     isFireTvTheme: Boolean = false,
+    isZenTheme: Boolean = false,
     focusRequester: FocusRequester?,
     onFirstFocusChanged: ((Boolean) -> Unit)? = null,
 ) {
@@ -821,23 +873,35 @@ private fun WidgetOptionCardRow(
         label = "WidgetOptionBorder"
     )
 
-    val isOnLightSurface = (isTizenTheme || isFireTvTheme) && isFocused
+    val isOnLightSurface = (isTizenTheme || isFireTvTheme || isZenTheme) && isFocused
     val containerColor = when {
+        isZenTheme && isFocused -> TVColors.ZenWarmIvory
         isOnLightSurface -> Color(0xFFF8FAFC)
+        isZenTheme -> TVColors.ZenWarmStone.copy(alpha = 0.90f)
         isTizenTheme -> Color(0xFF1A1E26).copy(alpha = 0.88f)
         isFireTvTheme -> Color(0xFF141922).copy(alpha = 0.90f)
         isFocused -> TVColors.SurfaceVariant
         else -> TVColors.Surface.copy(alpha = 0.72f)
     }
-    val primaryTextColor = if (isOnLightSurface) Color(0xFF0B0E14) else TVColors.OnSurface
-    val secondaryTextColor = if (isOnLightSurface) Color(0xFF474E5A) else TVColors.OnSurfaceVariant
+    val primaryTextColor = when {
+        isZenTheme && isFocused -> TVColors.ZenSumiInk
+        isOnLightSurface -> Color(0xFF0B0E14)
+        else -> TVColors.OnSurface
+    }
+    val secondaryTextColor = when {
+        isZenTheme && isFocused -> Color(0xFF4A453E)
+        isOnLightSurface -> Color(0xFF474E5A)
+        else -> TVColors.OnSurfaceVariant
+    }
     val iconBgColor = when {
+        isZenTheme && isFocused -> TVColors.ZenSumiInk
         isFireTvTheme && isFocused -> Color(0xFF0B0E14)
         isTizenTheme && isFocused -> Color(0xFF121418)
         isFocused -> TVColors.OnSurface
         else -> TVColors.SurfaceVariant
     }
     val iconTintColor = when {
+        isZenTheme && isFocused -> TVColors.ZenWarmIvory
         isOnLightSurface -> Color.White
         isFocused -> TVColors.Background
         else -> TVColors.OnSurface
@@ -879,7 +943,7 @@ private fun WidgetOptionCardRow(
             .drawWithContent {
                 drawContent()
                 val alpha = borderAlphaState.value
-                if (alpha > 0.01f && !isTizenTheme && !isFireTvTheme) {
+                if (alpha > 0.01f && !isTizenTheme && !isFireTvTheme && !isZenTheme) {
                     val cornerPx = 14.dp.toPx()
                     drawRoundRect(
                         color = TVColors.OnSurface.copy(alpha = alpha),

@@ -40,9 +40,12 @@ class HomeWidgetSettingsTest {
         assertCycleWraps(MenuRowStyle.entries.reversed()) { it.prev() }
         assertCycleWraps(MenuRowPosition.entries.reversed()) { it.prev() }
         assertTrue(LauncherThemeStyle.entries.contains(LauncherThemeStyle.FIRE_TV))
+        assertTrue(LauncherThemeStyle.entries.contains(LauncherThemeStyle.ZEN_MODE))
         assertTrue(ClockWidgetStyle.entries.contains(ClockWidgetStyle.AMBIENT_ACCENT))
+        assertTrue(ClockWidgetStyle.entries.contains(ClockWidgetStyle.ZEN_SERENE))
         assertTrue(MenuRowStyle.entries.contains(MenuRowStyle.TIZEN_SQUIRCLE))
         assertTrue(MenuRowStyle.entries.contains(MenuRowStyle.FIRE_TV_BANNER))
+        assertTrue(MenuRowStyle.entries.contains(MenuRowStyle.ZEN_STONE))
     }
 
     private fun <T> assertCycleWraps(entries: List<T>, next: (T) -> T) {

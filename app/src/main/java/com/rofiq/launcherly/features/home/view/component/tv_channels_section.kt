@@ -73,6 +73,7 @@ fun TvChannelsHintPill(
     val bgColor = when (launcherTheme) {
         LauncherThemeStyle.FIRE_TV -> FireTvSmokedGlass.copy(alpha = 0.78f)
         LauncherThemeStyle.TIZEN_OS -> Color(0xFF101318).copy(alpha = 0.76f)
+        LauncherThemeStyle.ZEN_MODE -> TVColors.ZenWarmStone.copy(alpha = 0.78f)
         LauncherThemeStyle.GLASSMORPHISM -> Color(0xFF141820).copy(alpha = 0.64f)
     }
 
@@ -255,11 +256,12 @@ fun TvChannelProgramCard(
     }
 
     val cornerRadius = when (launcherTheme) {
-        LauncherThemeStyle.TIZEN_OS -> 16.dp
+        LauncherThemeStyle.TIZEN_OS, LauncherThemeStyle.ZEN_MODE -> 16.dp
         LauncherThemeStyle.FIRE_TV, LauncherThemeStyle.GLASSMORPHISM -> 12.dp
     }
     val shape = RoundedCornerShape(cornerRadius)
     val isFireTv = launcherTheme == LauncherThemeStyle.FIRE_TV
+    val focusRingColor = if (launcherTheme == LauncherThemeStyle.ZEN_MODE) TVColors.ZenWarmIvory else Color.White
 
     Column(
         modifier = Modifier
@@ -298,7 +300,7 @@ fun TvChannelProgramCard(
                             )
                         }
                         drawRoundRect(
-                            color = Color.White.copy(alpha = p),
+                            color = focusRingColor.copy(alpha = p),
                             cornerRadius = CornerRadius(cornerPx, cornerPx),
                             style = Stroke(width = 2.dp.toPx())
                         )

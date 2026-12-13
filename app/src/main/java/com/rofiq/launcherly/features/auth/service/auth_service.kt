@@ -24,7 +24,7 @@ class FirebaseAuthService @Inject constructor(
             sharedPrefs.saveBoolean(KEY_AUTH_GUEST_MODE, false)
             Result.success(user)
         } catch (e: Exception) {
-            Result.failure(e)
+            Result.failure(IllegalStateException(formatFirebaseAuthError(e), e))
         }
     }
 
@@ -52,5 +52,17 @@ class FirebaseAuthService @Inject constructor(
 
     private companion object {
         const val KEY_AUTH_GUEST_MODE = "auth_guest_mode"
+    }
+}
+
+internal fun formatFirebaseAuthError(error: Throwable): String {
+    val rawMessage = error.message.orEmpty()
+    val isStaleIdToken = rawMessage.contains("stale to sign-in", ignoreCase = true) ||
+        (rawMessage.contains("id token", ignoreCase = true) && rawMessage.contains("stale", ignoreCase = true))
+    return when {
+        isStaleIdToken ->
+            "Google sign-in token expired. Make sure your TV's Date & Time is set to Automatic, then try signing in again."
+        rawMessage.isBlank() -> "Google sign-in failed"
+        else -> rawMessage
     }
 }

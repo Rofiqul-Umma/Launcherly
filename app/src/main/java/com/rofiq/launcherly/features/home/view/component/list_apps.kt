@@ -99,6 +99,7 @@ private data class TileVisualSpec(
     val focusedContainerCorner: Dp?,
     val tizenEmboSurface: Boolean = false,
     val fireTvSurface: Boolean = false,
+    val zenMatteSurface: Boolean = false,
 )
 
 private fun MenuRowStyle.toSpec(): TileVisualSpec = when (this) {
@@ -186,6 +187,21 @@ private fun MenuRowStyle.toSpec(): TileVisualSpec = when (this) {
         alwaysShowLabel = true,
         focusedContainerCorner = null,
         fireTvSurface = true
+    )
+
+    MenuRowStyle.ZEN_STONE -> TileVisualSpec(
+        tileWidth = 88.dp,
+        tileHeight = 88.dp,
+        iconSize = 46.dp,
+        cornerRadius = 22.dp,
+        spacing = 20.dp,
+        focusedBorderWidth = 2.dp,
+        lift = 5.dp,
+        drawUnfocusedSurface = true,
+        centeredLabel = true,
+        alwaysShowLabel = false,
+        focusedContainerCorner = null,
+        zenMatteSurface = true
     )
 }
 
@@ -623,6 +639,13 @@ private fun AppDockItem(
                                 end = Offset(size.width, size.height)
                             )
 
+                            spec.zenMatteSurface -> Brush.verticalGradient(
+                                colors = listOf(
+                                    TVColors.ZenWarmStone.copy(alpha = 0.84f),
+                                    TVColors.ZenWarmStone.copy(alpha = 0.84f)
+                                )
+                            )
+
                             else -> Brush.linearGradient(
                                 colors = listOf(
                                     Color.White.copy(alpha = 0.14f),
@@ -645,6 +668,13 @@ private fun AppDockItem(
                                 colors = listOf(
                                     Color.White.copy(alpha = 0.16f),
                                     Color.White.copy(alpha = 0.05f)
+                                )
+                            )
+
+                            spec.zenMatteSurface -> Brush.verticalGradient(
+                                colors = listOf(
+                                    TVColors.ZenWarmIvory.copy(alpha = 0.14f),
+                                    TVColors.ZenWarmIvory.copy(alpha = 0.08f)
                                 )
                             )
 
@@ -686,6 +716,13 @@ private fun AppDockItem(
                                 end = Offset(size.width, size.height)
                             )
 
+                            spec.zenMatteSurface -> Brush.verticalGradient(
+                                colors = listOf(
+                                    Color(0xFF24211D).copy(alpha = 0.96f),
+                                    Color(0xFF1E1C18).copy(alpha = 0.96f)
+                                )
+                            )
+
                             else -> Brush.linearGradient(
                                 colors = listOf(
                                     Color.White.copy(alpha = 0.36f),
@@ -708,6 +745,13 @@ private fun AppDockItem(
                                 colors = listOf(
                                     Color.White,
                                     Color.White.copy(alpha = 0.94f)
+                                )
+                            )
+
+                            spec.zenMatteSurface -> Brush.verticalGradient(
+                                colors = listOf(
+                                    TVColors.ZenWarmIvory,
+                                    TVColors.ZenWarmIvory
                                 )
                             )
 
@@ -752,7 +796,7 @@ private fun AppDockItem(
 
                             drawContent()
 
-                            if (spec.tizenEmboSurface || (!spec.fireTvSurface && !hasFullBleedArtwork && p > 0.01f)) {
+                            if (spec.tizenEmboSurface || (!spec.fireTvSurface && !spec.zenMatteSurface && !hasFullBleedArtwork && p > 0.01f)) {
                                 val sheenAlpha = if (spec.tizenEmboSurface) 0.45f + 0.55f * p else p
                                 drawRect(
                                     brush = emboHighlightBand,
@@ -926,7 +970,7 @@ private fun AppDockItem(
             Text(
                 text = app.name,
                 style = TVTypography.BodySmall.copy(
-                    color = Color.White,
+                    color = if (spec.zenMatteSurface) TVColors.ZenWarmIvory else Color.White,
                     fontSize = 13.sp,
                     fontWeight = when {
                         isFocused && spec.fireTvSurface -> FontWeight.SemiBold

@@ -1,6 +1,6 @@
 # Launcherly
 
-A modern, customizable Android TV & Google TV launcher built with Jetpack Compose, featuring three distinct TV design systems (**Glassmorphism**, **Tizen TV OS**, and **Fire TV**), **Google Sans Flex** & **One UI Sans** variable typography, five customizable clock styles (including **Ambient Bar**), flexible date/dock layouts, **Android TV Home Screen Channels (`TvProvider` & Watch Next)**, **Firebase Google Sign-In & Guest Mode**, dynamic image and looping video wallpapers, and smooth D-pad navigation.
+A modern, customizable Android TV & Google TV launcher built with Jetpack Compose, featuring four distinct TV design systems (**Glassmorphism**, **Tizen TV OS**, **Fire TV**, and **Zen Mode**), **Google Sans Flex** & **One UI Sans** variable typography, six customizable clock styles (including **Ambient Bar** and **Zen Serene**), flexible date/dock layouts, **Android TV Home Screen Channels (`TvProvider` & Watch Next)**, **Firebase Google Sign-In & Guest Mode**, dynamic image and looping video wallpapers, and smooth D-pad navigation.
 
 ![Android TV API 28–36](https://img.shields.io/badge/Android%20TV-API%2028--36-3DDC84?logo=android&logoColor=white)
 ![Kotlin 2.2.10](https://img.shields.io/badge/Kotlin-2.2.10-7F52FF?logo=kotlin&logoColor=white)
@@ -14,7 +14,7 @@ A modern, customizable Android TV & Google TV launcher built with Jetpack Compos
 ## Table of Contents
 
 - [Features](#features)
-  - [1. Three Design Systems (Glassmorphism, Tizen TV OS & Fire TV)](#1-three-design-systems-glassmorphism-tizen-tv-os--fire-tv)
+  - [1. Four Design Systems (Glassmorphism, Tizen TV OS, Fire TV & Zen Mode)](#1-four-design-systems-glassmorphism-tizen-tv-os-fire-tv--zen-mode)
   - [2. Consolidated Home Widgets & Layout](#2-consolidated-home-widgets--layout)
   - [3. Dynamic Image & Video Wallpapers](#3-dynamic-image--video-wallpapers)
   - [4. Local Media Picker](#4-local-media-picker)
@@ -36,35 +36,38 @@ A modern, customizable Android TV & Google TV launcher built with Jetpack Compos
 
 ## Features
 
-### 1. Three Design Systems (Glassmorphism, Tizen TV OS & Fire TV)
+### 1. Four Design Systems (Glassmorphism, Tizen TV OS, Fire TV & Zen Mode)
 
-Switch between three complete visual experiences in **Home Widgets & Layout**, all built on a shared overscan-safe hero layout (`48dp` horizontal safe margins) with wallpaper-legible clock drop shadows and single theme-tuned gradient scrims:
+Switch between four complete visual experiences in **Home Widgets & Layout**, all built on a shared overscan-safe hero layout (`48dp` horizontal safe margins) with wallpaper-legible clock drop shadows and single theme-tuned gradient scrims:
 
 - **Glassmorphism (Default)**: Neutral frosted-glass top command capsule with consistent labeled pills (`All Apps` / `Favorites`, `Settings`, `Online` / `Offline` + status dot), **Google Sans Flex** variable typography (`Thin`–`Black`), and draw-phase-only focus lift animations tuned for smooth D-pad scrolling.
 - **Tizen TV OS**: Samsung One UI TV–inspired `104dp` overscan-safe left vertical navigation rail (`All Apps`/`Favorites`, `Settings`, `Online`/`Offline`), bundled **One UI Sans** variable typography, and continuous superellipse **Tizen Squircle** tiles with specular embo rims and full-bleed custom brand artwork for popular TV apps (SmartTube, YouTube, YouTube Music, Netflix, Spotify, Prime Video, Disney+, HBO Max, Vidio, Vision+, iQIYI, Play Store, Play Games, Settings, and Browser — see [APP_ARTWORK.md](app/APP_ARTWORK.md)).
 - **Fire TV**: Amazon Fire OS–inspired dark cinema aesthetic featuring **Google Sans Flex** typography, a smoked-glass top command capsule, deep obsidian legibility scrims, and **Fire TV Tiles** — 16:9 full-bleed brand cinema banners with high-contrast white focus borders, obsidian inner separators, and brand-matched ambient focus halos.
+- **Zen Mode**: Calm warm-stone & sumi-ink aesthetic (`ZenSumiInk` / `ZenWarmStone` / `ZenWarmIvory`) with **Google Sans Flex** light typography, a borderless whisper utility strip that blooms into a Warm Ivory pill on focus, **Zen Serene** extra-light clock with a soft-sage hairline, **Zen Matte** bottom-center squircle tiles without a focus dot underneath, warm-umber legibility scrims, and 12-second ambient idle softening.
 
 | Glassmorphism Theme | Tizen TV OS Theme |
 | :---: | :---: |
 | ![Glassmorphism Home](docs/screenshots/home-glassmorphism.png) | ![Tizen TV OS Home](docs/screenshots/home-tizen-os.png) |
 
-![Fire TV Theme with Ambient Bar Clock](docs/screenshots/home-fire-tv.png)
+| Fire TV Theme (`Ambient Bar` Clock) | Zen Mode Theme (`Zen Serene` & `Zen Matte`) |
+| :---: | :---: |
+| ![Fire TV Theme with Ambient Bar Clock](docs/screenshots/home-fire-tv.png) | ![Zen Mode Home](docs/screenshots/home-zen-mode.png) |
 
 ---
 
 ### 2. Consolidated Home Widgets & Layout
 
-All theme, clock, date, and app-dock controls live in **Settings → Home Widgets & Layout** alongside a live 16:9 miniature TV preview that reflects clock visibility, active format patterns, `Ambient Bar` styling, and safe widget placement:
+All theme, clock, date, and app-dock controls live in **Settings → Home Widgets & Layout** alongside a live 16:9 miniature TV preview that reflects clock visibility, active format patterns, `Ambient Bar` / `Zen Serene` styling, and safe widget placement:
 
 - **Bidirectional D-Pad `< Value >` Steppers**: Press **Left / Right** (or **OK**) on any stepper row to step backwards or forwards through options without overshooting:
-  - **Design Theme**: `Glassmorphism`, `Tizen TV OS`, `Fire TV`
+  - **Design Theme**: `Glassmorphism`, `Tizen TV OS`, `Fire TV`, `Zen Mode`
   - **Show Clock & Date**: `ON` / `OFF` toggle (automatically dims and disables dependent clock/date rows when off)
   - **Clock Format**: `12-hour` (`hh:mm a`), `12-hour with seconds` (`hh:mm:ss a`), `24-hour` (`HH:mm`), `24-hour with seconds` (`HH:mm:ss`), `12-hour compact` (`h:mm a`)
   - **Date Format**: `Full` (`EEEE, MMM dd yyyy`), `Numeric` (`dd/MM/yyyy`)
-  - **Clock Style**: `Minimal`, `Glass Card`, `Bold Display`, `Compact Pill`, `Ambient Bar` *(vertical gradient hairline + tabular `tnum` numerals with quiet `AM`/`PM`)*
+  - **Clock Style**: `Minimal`, `Glass Card`, `Bold Display`, `Compact Pill`, `Ambient Bar` *(vertical gradient hairline + tabular `tnum` numerals with quiet `AM`/`PM`)*, `Zen Serene` *(airy extra-light `tnum` clock with soft-sage hairline)*
   - **Date Style**: `Below Clock`, `Glass Chip`, `Inline`, `Hidden`
   - **Clock & Date Position**: `Top Left`, `Top Center`, `Top Right`, `Center Hero`
-  - **App Row Style**: `Glass Tiles`, `Rounded Cards`, `Floating Dock`, `Minimal Icons`, `Tizen Squircle`, `Fire TV Tiles`
+  - **App Row Style**: `Glass Tiles`, `Rounded Cards`, `Floating Dock`, `Minimal Icons`, `Tizen Squircle`, `Fire TV Tiles`, `Zen Matte`
   - **App Row Position**: `Bottom Start`, `Bottom Center`, `Center`, `Top`
 - **Confirmed Reset Layout**: Prompts with a **Cancel**-defaulted TV confirmation dialog before restoring default Glassmorphism & positions.
 - **Real-Time System Sync**: `TimeChangeReceiver` updates the clock and date on `ACTION_TIME_TICK`, `ACTION_DATE_CHANGED`, `ACTION_TIME_CHANGED`, and `ACTION_TIMEZONE_CHANGED`.
@@ -99,7 +102,7 @@ All theme, clock, date, and app-dock controls live in **Settings → Home Widget
 
 ### 5. App Dock & Favorite Apps Management
 
-- **Single-Press Mode Toggle (`Favorites` ↔ `All Apps`)**: Across all three design themes (Glassmorphism top capsule, Tizen TV OS navigation rail, and Fire TV command bar), a single context-aware button switches between pinned favorites and all installed apps.
+- **Single-Press Mode Toggle (`Favorites` ↔ `All Apps`)**: Across all four design themes (Glassmorphism top capsule, Tizen TV OS navigation rail, Fire TV command bar, and Zen Mode whisper strip), a single context-aware button switches between pinned favorites and all installed apps.
 - **Guided Empty & Error States**: When no favorites are pinned yet, the Home dock offers focusable **Pick Favorite Apps** and **Show All Apps** pills (plus **Retry** on load errors).
 - **Favorite Apps Manager**: Star or unstar any installed Leanback or standard launcher app in **Settings → Favorite Apps** with a live pinned counter (`N pinned`), high-contrast **Pinned / Add** status badges, crisp D-pad focus rings, and automatic refresh via `AppChangeReceiver` broadcasts.
 - **Launcher Back-Button Safety**: Pressing Back while viewing **All Apps** switches back to **Favorites**; pressing Back on **Favorites** is consumed so the launcher never exits unexpectedly.
@@ -110,7 +113,7 @@ All theme, clock, date, and app-dock controls live in **Settings → Home Widget
 
 ### 6. Home Screen Channels (TvProvider & Watch Next)
 
-- **Scrollable Below-Dock Content Rows**: Across all three themes (**Glassmorphism**, **Tizen TV OS**, and **Fire TV**), scroll down below the app dock (`↓ Channels`) to browse Android TV `TvProvider` rows published by apps like **SmartTube**, YouTube, Plex, Kodi, and **Watch Next**, featuring aspect-aware thumbnails, watch-progress bars, and direct `intent_uri` launch.
+- **Scrollable Below-Dock Content Rows**: Across all four themes (**Glassmorphism**, **Tizen TV OS**, **Fire TV**, and **Zen Mode**), scroll down below the app dock (`↓ Channels`) to browse Android TV `TvProvider` rows published by apps like **SmartTube**, YouTube, Plex, Kodi, and **Watch Next**, featuring aspect-aware thumbnails, watch-progress bars, and direct `intent_uri` launch.
 - **Consumer-Friendly Permission & Controls**: Configure channels in **Settings → Home Channels** with runtime `READ_TV_LISTINGS` permission requests, automatic `ON_RESUME` channel re-scanning after returning from App Settings, a collapsible **Advanced: Grant via ADB** tip (`adb shell pm grant com.rofiq.launcherly android.permission.READ_TV_LISTINGS`), a master **Show Channels on Home** toggle, **Refresh Channels**, and per-channel **Visible / Hidden** toggles.
 
 ![Home Channels Settings](docs/screenshots/home-channels-settings.png)
@@ -130,7 +133,7 @@ All theme, clock, date, and app-dock controls live in **Settings → Home Widget
 ### 8. Google Sign-In & Guest Mode (Firebase Authentication)
 
 - **Branded Cold-Start Splash & Auth Check**: `Theme.Launcherly.Starting` (including Android 12+ `values-v31` SplashScreen theming) flows seamlessly into `CheckLoginPage` (`LauncherlySplash`) with the shared Launcherly hero artwork, brand wordmark lockup, and `FocusTileProgressIndicator` while checking authentication or guest status.
-- **Split-Hero Sign-In & Guest Mode**: Supports **Firebase Authentication** via **AndroidX Credential Manager** and **Google Identity Services (`GetSignInWithGoogleOption`)** with an outer lime focus halo around the primary button, plus **Continue without signing in** (persisted Guest Mode) for Fire TV or offline/non-GMS devices. Auth errors appear in a non-jumping bottom-end overlay notification.
+- **Split-Hero Sign-In & Guest Mode**: Supports **Firebase Authentication** via **AndroidX Credential Manager** and **Google Identity Services (`GetSignInWithGoogleOption`)** with per-request SHA-256 nonces and Credential Manager state clearing on sign-in and sign-out to prevent stale ID tokens, plus an outer lime focus halo around the primary button and **Continue without signing in** (persisted Guest Mode) for Fire TV or offline/non-GMS devices. Auth errors appear in a non-jumping bottom-end overlay notification.
 - **Account Persistence & Safe Sign-Out**: Signed-in TV accounts and Guest Mode persist across launches, and users can sign in or confirm sign-out anytime under **Settings → Account**.
 
 ![Sign In Screen](docs/screenshots/login-google-signin.png)
@@ -300,3 +303,4 @@ For deeper documentation, see:
 - **Pressing the Home button goes back to Google TV**: Google TV's stock launcher (`com.google.android.apps.tv.launcherx`) takes priority over third-party `HOME` activities until disabled with `adb shell pm disable-user --user 0 com.google.android.apps.tv.launcherx`.
 - **Local media files are not listed in `Select Local Media`**: Ensure storage/media permissions (`READ_MEDIA_IMAGES` / `READ_MEDIA_VIDEO` on Android 13+, or `READ_EXTERNAL_STORAGE` on Android 9–12) are granted via the on-screen **Grant Permission** or **App Settings** buttons.
 - **Video background shows the default ocean image**: Remote Google Drive video URLs require an active internet connection. If playback fails or the device is offline, Launcherly automatically falls back to the bundled ocean wallpaper.
+- **Google Sign-In reports an expired or stale ID token**: Enable **Automatic date & time** in Android TV **System Settings → Date & Time** (clock skew on a TV box or emulator causes Google/Firebase to reject tokens as stale), then sign in again.

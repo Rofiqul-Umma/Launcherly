@@ -19,6 +19,7 @@ class TvTypographyTest {
         assertEquals(GoogleSansFlexFontFamily, tvFontFamilyForTheme(LauncherThemeStyle.GLASSMORPHISM))
         assertEquals(OneUiSansFontFamily, tvFontFamilyForTheme(LauncherThemeStyle.TIZEN_OS))
         assertEquals(GoogleSansFlexFontFamily, tvFontFamilyForTheme(LauncherThemeStyle.FIRE_TV))
+        assertEquals(GoogleSansFlexFontFamily, tvFontFamilyForTheme(LauncherThemeStyle.ZEN_MODE))
     }
 
     @Test
@@ -39,6 +40,11 @@ class TvTypographyTest {
         assertEquals(GoogleSansFlexFontFamily, fireTvTokens.headerLarge.fontFamily)
         assertEquals(FontWeight.SemiBold, fireTvTokens.headerLarge.fontWeight)
         assertEquals(FontWeight.Medium, fireTvTokens.bodyLarge.fontWeight)
+
+        val zenTokens = tvTypographyTokensForTheme(LauncherThemeStyle.ZEN_MODE)
+        assertEquals(GoogleSansFlexFontFamily, zenTokens.headerLarge.fontFamily)
+        assertEquals(FontWeight.Light, zenTokens.headerLarge.fontWeight)
+        assertEquals(GoogleSansFlexFontFamily, zenTokens.bodyLarge.fontFamily)
     }
 
     @Test
@@ -62,5 +68,9 @@ class TvTypographyTest {
         val fireTvTypography = materialTypographyForTheme(LauncherThemeStyle.FIRE_TV)
         assertEquals(GoogleSansFlexFontFamily, fireTvTypography.displayLarge.fontFamily)
         assertEquals(GoogleSansFlexFontFamily, fireTvTypography.bodyLarge.fontFamily)
+
+        val zenTypography = materialTypographyForTheme(LauncherThemeStyle.ZEN_MODE)
+        assertEquals(GoogleSansFlexFontFamily, zenTypography.displayLarge.fontFamily)
+        assertEquals(GoogleSansFlexFontFamily, zenTypography.bodyLarge.fontFamily)
     }
 }

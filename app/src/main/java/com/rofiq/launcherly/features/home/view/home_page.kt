@@ -1,7 +1,10 @@
 package com.rofiq.launcherly.features.home.view
 
 import androidx.activity.compose.BackHandler
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -21,6 +24,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -32,6 +36,8 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shadow
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.key.onPreviewKeyEvent
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -55,6 +61,7 @@ import com.rofiq.launcherly.features.device_manager.view_model.DeviceManagerView
 import com.rofiq.launcherly.features.fetch_date_time.view_model.FetchDateTimeLoading
 import com.rofiq.launcherly.features.fetch_date_time.view_model.FetchDateTimeSuccess
 import com.rofiq.launcherly.features.fetch_date_time.view_model.FetchDateTimeViewModel
+import com.rofiq.launcherly.features.home.view.component.CommandBarStyle
 import com.rofiq.launcherly.features.home.view.component.FireTvHomeOverlay
 import com.rofiq.launcherly.features.home.view.component.FireTvObsidian
 import com.rofiq.launcherly.features.home.view.component.HomeCommandBar
@@ -71,7 +78,9 @@ import com.rofiq.launcherly.features.home_layout.model.HomeWidgetSettings
 import com.rofiq.launcherly.features.home_layout.model.LauncherThemeStyle
 import com.rofiq.launcherly.features.home_layout.view_model.HomeWidgetSettingsViewModel
 import com.rofiq.launcherly.features.tv_channels.view_model.TvChannelsViewModel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import java.util.Locale
 
 private val ClockLegibilityShadow = Shadow(
     color = Color.Black.copy(alpha = 0.65f),
@@ -169,9 +178,42 @@ fun HomePage(
     }
 
     val isFireTv = widgetSettings.launcherTheme == LauncherThemeStyle.FIRE_TV
-    val scrimTint = if (isFireTv) FireTvObsidian else TVColors.BackgroundOverlay
-    val topScrimAlpha = if (isFireTv) 0.78f else 0.65f
-    val bottomScrimAlpha = if (isFireTv) 0.84f else 0.65f
+    val isZenMode = widgetSettings.launcherTheme == LauncherThemeStyle.ZEN_MODE
+    var lastKeyInteractionTick by remember { mutableIntStateOf(0) }
+    var isZenIdle by remember { mutableStateOf(false) }
+
+    LaunchedEffect(isZenMode, lastKeyInteractionTick, isChannelFocused) {
+        if (isZenMode && !isChannelFocused) {
+            isZenIdle = false
+            delay(12_000L)
+            isZenIdle = true
+        } else {
+            isZenIdle = false
+        }
+    }
+
+    val zenChromeAlpha by animateFloatAsState(
+        targetValue = if (isZenIdle) 0.40f else 1f,
+        animationSpec = tween(durationMillis = if (isZenIdle) 650 else 220),
+        label = "ZenChromeAlpha"
+    )
+
+    val scrimTint = when (widgetSettings.launcherTheme) {
+        LauncherThemeStyle.FIRE_TV -> FireTvObsidian
+        LauncherThemeStyle.ZEN_MODE -> TVColors.ZenWarmUmber
+        LauncherThemeStyle.GLASSMORPHISM, LauncherThemeStyle.TIZEN_OS -> TVColors.BackgroundOverlay
+    }
+    val fullScreenWashAlpha = if (isZenMode) 0.16f else 0.22f
+    val topScrimAlpha = when (widgetSettings.launcherTheme) {
+        LauncherThemeStyle.FIRE_TV -> 0.78f
+        LauncherThemeStyle.ZEN_MODE -> 0.46f
+        LauncherThemeStyle.GLASSMORPHISM, LauncherThemeStyle.TIZEN_OS -> 0.65f
+    }
+    val bottomScrimAlpha = when (widgetSettings.launcherTheme) {
+        LauncherThemeStyle.FIRE_TV -> 0.84f
+        LauncherThemeStyle.ZEN_MODE -> 0.56f
+        LauncherThemeStyle.GLASSMORPHISM, LauncherThemeStyle.TIZEN_OS -> 0.65f
+    }
 
     Scaffold(
         containerColor = TVColors.Background,
@@ -181,6 +223,12 @@ fun HomePage(
             modifier = Modifier
                 .padding(paddingValues)
                 .fillMaxSize()
+                .onPreviewKeyEvent {
+                    if (isZenMode) {
+                        lastKeyInteractionTick++
+                    }
+                    false
+                }
         ) {
             Box(modifier = Modifier.fillMaxSize()) {
                 DynamicBackground(backgroundVM = backgroundVM)
@@ -188,7 +236,7 @@ fun HomePage(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .background(scrimTint.copy(alpha = 0.22f))
+                        .background(scrimTint.copy(alpha = fullScreenWashAlpha))
                 )
 
                 // Single theme-tuned top scrim for 10ft legibility over bright wallpapers
@@ -294,28 +342,36 @@ fun HomePage(
                     )
                 }
 
-                LauncherThemeStyle.GLASSMORPHISM -> {
+                LauncherThemeStyle.GLASSMORPHISM, LauncherThemeStyle.ZEN_MODE -> {
                     val horizontalSafeInset = 48.dp
+                    val commandStyle = if (isZenMode) CommandBarStyle.ZEN else CommandBarStyle.GLASS
+                    val chromeAlphaModifier = if (isZenMode) {
+                        Modifier.graphicsLayer { alpha = zenChromeAlpha }
+                    } else {
+                        Modifier
+                    }
                     HomeHeroScaffold(
                         widgetSettings = widgetSettings,
-                        launcherTheme = LauncherThemeStyle.GLASSMORPHISM,
+                        launcherTheme = widgetSettings.launcherTheme,
                         startInset = horizontalSafeInset,
                         endInset = horizontalSafeInset,
                         visibleChannels = visibleChannels,
                         channelsListState = channelsListState,
-                        heroKey = "glassmorphism_hero",
+                        heroKey = if (isZenMode) "zen_mode_hero" else "glassmorphism_hero",
                         topBarContent = {
                             HomeCommandBar(
                                 showAllApps = showAllApps,
                                 isConnected = checkInternetState is CheckInternetIsConnected,
                                 isFireTvStyle = false,
+                                style = commandStyle,
                                 toggleAppsFocusRequester = showAllAppFocusRequester,
                                 settingsFocusRequester = settingsFocusRequester,
                                 wifiFocusRequester = wifiFocusRequester,
                                 onItemFocusChanged = onBarFocusChanged,
                                 onToggleShowAllApps = { homeVM.toggleShowAllApps() },
                                 onOpenSettings = { navController.navigate("guided_settings") },
-                                onOpenNetwork = { deviceManagerVM.openNetworkSettings() }
+                                onOpenNetwork = { deviceManagerVM.openNetworkSettings() },
+                                modifier = chromeAlphaModifier
                             )
                         },
                         clockWidget = { hAlign ->
@@ -327,20 +383,22 @@ fun HomePage(
                             )
                         },
                         appShelf = { centered ->
-                            ListApps(
-                                homeVM = homeVM,
-                                allowInitialFocus = !isTopBarFocused,
-                                menuRowStyle = widgetSettings.menuRowStyle,
-                                centered = centered,
-                                startContentPadding = horizontalSafeInset,
-                                endContentPadding = horizontalSafeInset,
-                                firstItemFocusRequester = dockFocusRequester,
-                                loadingColor = widgetSettings.launcherTheme.homeAccentColor,
-                                showAllApps = showAllApps,
-                                onOpenFavoritesSettings = { navController.navigate("favorite_apps_settings") },
-                                onSwitchToAllApps = { homeVM.setShowAllApps(true) },
-                                onRetry = { homeVM.refreshApps() }
-                            )
+                            Box(modifier = chromeAlphaModifier) {
+                                ListApps(
+                                    homeVM = homeVM,
+                                    allowInitialFocus = !isTopBarFocused,
+                                    menuRowStyle = widgetSettings.menuRowStyle,
+                                    centered = centered,
+                                    startContentPadding = horizontalSafeInset,
+                                    endContentPadding = horizontalSafeInset,
+                                    firstItemFocusRequester = dockFocusRequester,
+                                    loadingColor = widgetSettings.launcherTheme.homeAccentColor,
+                                    showAllApps = showAllApps,
+                                    onOpenFavoritesSettings = { navController.navigate("favorite_apps_settings") },
+                                    onSwitchToAllApps = { homeVM.setShowAllApps(true) },
+                                    onRetry = { homeVM.refreshApps() }
+                                )
+                            }
                         },
                         onOpenProgram = { program -> tvChannelsVM.openProgram(program) },
                         onChannelFocusChanged = { isChannelFocused = it },
@@ -356,6 +414,7 @@ internal val LauncherThemeStyle.homeAccentColor: Color
     get() = when (this) {
         LauncherThemeStyle.FIRE_TV -> TVColors.OnSurface.copy(alpha = 0.75f)
         LauncherThemeStyle.TIZEN_OS -> TVColors.OnSurface
+        LauncherThemeStyle.ZEN_MODE -> TVColors.ZenSoftSage
         LauncherThemeStyle.GLASSMORPHISM -> TVColors.AccentBlue
     }
 
@@ -417,6 +476,15 @@ private fun ClockAndDateSection(
                     fontFeatureSettings = "tnum",
                     shadow = ClockLegibilityShadow
                 )
+
+                ClockWidgetStyle.ZEN_SERENE -> TVTypography.HeaderLarge.copy(
+                    color = TVColors.ZenWarmIvory,
+                    fontSize = 54.sp,
+                    fontWeight = FontWeight.ExtraLight,
+                    letterSpacing = 0.5.sp,
+                    fontFeatureSettings = "tnum",
+                    shadow = ClockLegibilityShadow
+                )
             }
 
             Box(modifier = Modifier.testTag("home_clock_widget")) {
@@ -471,6 +539,16 @@ private fun ClockAndDateSection(
                             timeTextStyle = timeTextStyle,
                             dateStyle = dateStyle,
                             accentColor = accentColor,
+                            horizontalAlignment = horizontalAlignment
+                        )
+                    }
+
+                    ClockWidgetStyle.ZEN_SERENE -> {
+                        ZenSereneClockWidget(
+                            timeText = timeText,
+                            dateText = dateText,
+                            timeTextStyle = timeTextStyle,
+                            dateStyle = dateStyle,
                             horizontalAlignment = horizontalAlignment
                         )
                     }
@@ -636,6 +714,74 @@ private fun AmbientAccentClockWidget(
                                 color = Color.White.copy(alpha = 0.92f),
                                 fontSize = 13.sp
                             )
+                        )
+                    }
+                }
+
+                DateWidgetStyle.INLINE, DateWidgetStyle.HIDDEN -> {}
+            }
+        }
+    }
+}
+
+@Composable
+private fun ZenSereneClockWidget(
+    timeText: String,
+    dateText: String,
+    timeTextStyle: TextStyle,
+    dateStyle: DateWidgetStyle,
+    horizontalAlignment: Alignment.Horizontal,
+) {
+    val uppercaseDate = remember(dateText) { dateText.uppercase(Locale.getDefault()) }
+    val dateLabelStyle = TVTypography.BodySmall.copy(
+        color = TVColors.ZenMutedText.copy(alpha = 0.90f),
+        fontSize = 13.sp,
+        fontWeight = FontWeight.Normal,
+        letterSpacing = 1.4.sp,
+        shadow = ClockLegibilityShadow
+    )
+
+    if (dateStyle == DateWidgetStyle.INLINE) {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(16.dp)
+        ) {
+            Text(text = timeText, style = timeTextStyle)
+            Box(
+                modifier = Modifier
+                    .width(1.5.dp)
+                    .height(28.dp)
+                    .background(TVColors.ZenSoftSage.copy(alpha = 0.85f), CircleShape)
+            )
+            Text(text = uppercaseDate, style = dateLabelStyle)
+        }
+    } else {
+        Column(
+            horizontalAlignment = horizontalAlignment,
+            verticalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            Text(text = timeText, style = timeTextStyle)
+            Box(
+                modifier = Modifier
+                    .width(28.dp)
+                    .height(1.5.dp)
+                    .background(TVColors.ZenSoftSage.copy(alpha = 0.90f), CircleShape)
+            )
+            when (dateStyle) {
+                DateWidgetStyle.SUBTITLE -> {
+                    Text(text = uppercaseDate, style = dateLabelStyle)
+                }
+
+                DateWidgetStyle.GLASS_CHIP -> {
+                    Box(
+                        modifier = Modifier
+                            .background(TVColors.ZenWarmStone.copy(alpha = 0.72f), CircleShape)
+                            .border(1.dp, TVColors.ZenWarmIvory.copy(alpha = 0.16f), CircleShape)
+                            .padding(horizontal = 12.dp, vertical = 5.dp)
+                    ) {
+                        Text(
+                            text = uppercaseDate,
+                            style = dateLabelStyle.copy(fontSize = 12.sp)
                         )
                     }
                 }

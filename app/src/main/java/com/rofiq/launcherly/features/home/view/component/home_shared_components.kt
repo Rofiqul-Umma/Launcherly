@@ -82,8 +82,14 @@ internal fun Modifier.neutralGlassSurface(shape: Shape): Modifier = this
         shape = shape
     )
 
+enum class CommandBarStyle {
+    GLASS,
+    FIRE_TV,
+    ZEN,
+}
+
 /**
- * Unified top command capsule shared across Glassmorphism and Fire TV themes.
+ * Unified top command capsule shared across Glassmorphism, Fire TV, and Zen Mode themes.
  * Uses a consistent icon + label style across all three actions for 10ft clarity.
  */
 @Composable
@@ -99,9 +105,10 @@ fun HomeCommandBar(
     onOpenSettings: () -> Unit,
     onOpenNetwork: () -> Unit,
     modifier: Modifier = Modifier,
+    style: CommandBarStyle = if (isFireTvStyle) CommandBarStyle.FIRE_TV else CommandBarStyle.GLASS,
 ) {
-    val containerModifier = if (isFireTvStyle) {
-        modifier
+    val containerModifier = when (style) {
+        CommandBarStyle.FIRE_TV -> modifier
             .clip(CircleShape)
             .background(FireTvSmokedGlass.copy(alpha = 0.80f), CircleShape)
             .border(
@@ -115,28 +122,36 @@ fun HomeCommandBar(
                 shape = CircleShape
             )
             .padding(horizontal = 6.dp, vertical = 5.dp)
-    } else {
-        modifier
+
+        CommandBarStyle.GLASS -> modifier
             .neutralGlassSurface(CircleShape)
             .padding(4.dp)
+
+        CommandBarStyle.ZEN -> modifier
+    }
+
+    val onlineDotColor = when {
+        style == CommandBarStyle.ZEN && isConnected -> TVColors.ZenSoftSage
+        isConnected -> Color(0xFF4ADE80)
+        else -> Color(0xFFF87171)
     }
 
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(if (style == CommandBarStyle.ZEN) 8.dp else 4.dp),
         modifier = containerModifier
     ) {
         HomeCommandBarPill(
             icon = if (showAllApps) Icons.Default.Star else Icons.Default.Apps,
             label = if (showAllApps) "Favorites" else "All Apps",
             contentDescription = if (showAllApps) "Show favorite apps" else "Show all apps",
-            isFireTvStyle = isFireTvStyle,
+            style = style,
             focusRequester = toggleAppsFocusRequester,
             onFocusChanged = { onItemFocusChanged(0, it) },
             onConfirm = onToggleShowAllApps
         )
 
-        if (isFireTvStyle) {
+        if (style == CommandBarStyle.FIRE_TV) {
             Box(
                 modifier = Modifier
                     .padding(horizontal = 2.dp)
@@ -150,7 +165,7 @@ fun HomeCommandBar(
             icon = Icons.Default.Settings,
             label = "Settings",
             contentDescription = "Settings",
-            isFireTvStyle = isFireTvStyle,
+            style = style,
             focusRequester = settingsFocusRequester,
             onFocusChanged = { onItemFocusChanged(1, it) },
             onConfirm = onOpenSettings
@@ -160,8 +175,8 @@ fun HomeCommandBar(
             icon = if (isConnected) Icons.Default.Wifi else Icons.Default.WifiOff,
             label = if (isConnected) "Online" else "Offline",
             contentDescription = if (isConnected) "Network online" else "Network offline",
-            isFireTvStyle = isFireTvStyle,
-            statusDotColor = if (isConnected) Color(0xFF4ADE80) else Color(0xFFF87171),
+            style = style,
+            statusDotColor = onlineDotColor,
             focusRequester = wifiFocusRequester,
             onFocusChanged = { onItemFocusChanged(2, it) },
             onConfirm = onOpenNetwork
@@ -174,7 +189,7 @@ private fun HomeCommandBarPill(
     icon: ImageVector,
     label: String,
     contentDescription: String,
-    isFireTvStyle: Boolean,
+    style: CommandBarStyle,
     statusDotColor: Color? = null,
     focusRequester: FocusRequester? = null,
     onFocusChanged: (Boolean) -> Unit,
@@ -182,7 +197,7 @@ private fun HomeCommandBarPill(
 ) {
     var isFocused by remember { mutableStateOf(false) }
     val scaleState = animateFloatAsState(
-        targetValue = if (isFocused) 1.05f else 1f,
+        targetValue = if (isFocused) 1.04f else 1f,
         animationSpec = spring(
             dampingRatio = Spring.DampingRatioNoBouncy,
             stiffness = Spring.StiffnessMediumLow
@@ -190,15 +205,27 @@ private fun HomeCommandBarPill(
         label = "CommandBarPillScale"
     )
 
-    val focusedBg = if (isFireTvStyle) Color.White else TVColors.OnSurface
-    val focusedContent = if (isFireTvStyle) FireTvObsidian else TVColors.Background
-    val unfocusedContent = if (isFireTvStyle) Color.White else TVColors.OnSurface
+    val focusedBg = when (style) {
+        CommandBarStyle.FIRE_TV -> Color.White
+        CommandBarStyle.ZEN -> TVColors.ZenWarmIvory
+        CommandBarStyle.GLASS -> TVColors.OnSurface
+    }
+    val focusedContent = when (style) {
+        CommandBarStyle.FIRE_TV -> FireTvObsidian
+        CommandBarStyle.ZEN -> TVColors.ZenSumiInk
+        CommandBarStyle.GLASS -> TVColors.Background
+    }
+    val unfocusedContent = when (style) {
+        CommandBarStyle.FIRE_TV -> Color.White
+        CommandBarStyle.ZEN -> TVColors.ZenWarmIvory.copy(alpha = 0.56f)
+        CommandBarStyle.GLASS -> TVColors.OnSurface
+    }
 
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(7.dp),
         modifier = Modifier
-            .height(if (isFireTvStyle) 38.dp else 36.dp)
+            .height(if (style == CommandBarStyle.FIRE_TV) 38.dp else 36.dp)
             .graphicsLayer {
                 val s = scaleState.value
                 scaleX = s
@@ -235,7 +262,14 @@ private fun HomeCommandBarPill(
             Box(
                 modifier = Modifier
                     .size(6.dp)
-                    .background(color = statusDotColor, shape = CircleShape)
+                    .background(
+                        color = if (style == CommandBarStyle.ZEN && !isFocused) {
+                            statusDotColor.copy(alpha = 0.78f)
+                        } else {
+                            statusDotColor
+                        },
+                        shape = CircleShape
+                    )
             )
         }
     }

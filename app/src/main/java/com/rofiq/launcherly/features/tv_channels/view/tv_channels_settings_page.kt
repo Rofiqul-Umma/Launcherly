@@ -416,24 +416,37 @@ private fun ChannelsActionRow(
 
     val isTizenTheme = launcherTheme == LauncherThemeStyle.TIZEN_OS
     val isFireTvTheme = launcherTheme == LauncherThemeStyle.FIRE_TV
-    val isOnLightSurface = (isTizenTheme || isFireTvTheme) && isFocused
+    val isZenTheme = launcherTheme == LauncherThemeStyle.ZEN_MODE
+    val isOnLightSurface = (isTizenTheme || isFireTvTheme || isZenTheme) && isFocused
 
     val containerColor = when {
+        isZenTheme && isFocused -> TVColors.ZenWarmIvory
         isOnLightSurface -> Color(0xFFF8FAFC)
+        isZenTheme -> TVColors.ZenWarmStone.copy(alpha = 0.90f)
         isTizenTheme -> Color(0xFF1A1E26).copy(alpha = 0.88f)
         isFireTvTheme -> Color(0xFF141922).copy(alpha = 0.90f)
         isFocused -> TVColors.SurfaceVariant
         else -> TVColors.Surface.copy(alpha = 0.72f)
     }
-    val primaryColor = if (isOnLightSurface) Color(0xFF0B0E14) else TVColors.OnSurface
-    val secondaryColor = if (isOnLightSurface) Color(0xFF474E5A) else TVColors.OnSurfaceVariant
+    val primaryColor = when {
+        isZenTheme && isFocused -> TVColors.ZenSumiInk
+        isOnLightSurface -> Color(0xFF0B0E14)
+        else -> TVColors.OnSurface
+    }
+    val secondaryColor = when {
+        isZenTheme && isFocused -> Color(0xFF4A453E)
+        isOnLightSurface -> Color(0xFF474E5A)
+        else -> TVColors.OnSurfaceVariant
+    }
     val iconBgColor = when {
+        isZenTheme && isFocused -> TVColors.ZenSumiInk
         isFireTvTheme && isFocused -> Color(0xFF0B0E14)
         isTizenTheme && isFocused -> Color(0xFF121418)
         isFocused -> TVColors.OnSurface
         else -> TVColors.SurfaceVariant
     }
     val iconTint = when {
+        isZenTheme && isFocused -> TVColors.ZenWarmIvory
         isOnLightSurface -> Color.White
         isFocused -> TVColors.Background
         else -> TVColors.OnSurface
@@ -458,7 +471,7 @@ private fun ChannelsActionRow(
             .drawWithContent {
                 drawContent()
                 val alpha = borderAlphaState.value
-                if (alpha > 0.01f && !isTizenTheme && !isFireTvTheme) {
+                if (alpha > 0.01f && !isTizenTheme && !isFireTvTheme && !isZenTheme) {
                     val cornerPx = 14.dp.toPx()
                     drawRoundRect(
                         color = TVColors.OnSurface.copy(alpha = alpha),

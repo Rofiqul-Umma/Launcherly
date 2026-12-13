@@ -74,6 +74,7 @@ fun TvConfirmDialog(
     val surfaceColor = when (launcherTheme) {
         LauncherThemeStyle.TIZEN_OS -> Color(0xFF1A1E26)
         LauncherThemeStyle.FIRE_TV -> Color(0xFF141922)
+        LauncherThemeStyle.ZEN_MODE -> TVColors.ZenWarmStone
         LauncherThemeStyle.GLASSMORPHISM -> TVColors.Surface
     }
 

@@ -42,6 +42,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -55,6 +56,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -70,6 +72,7 @@ import com.rofiq.launcherly.common.widgets.TvConfirmDialog
 import com.rofiq.launcherly.common.widgets.TvSettingsScreenShell
 import com.rofiq.launcherly.common.widgets.TvSettingsToggleBadge
 import com.rofiq.launcherly.common.widgets.tvSettingsBackgroundColor
+import com.rofiq.launcherly.features.auth.service.GoogleCredentialHelper
 import com.rofiq.launcherly.features.auth.view_model.AuthAuthenticated
 import com.rofiq.launcherly.features.auth.view_model.AuthGuest
 import com.rofiq.launcherly.features.auth.view_model.AuthViewModel
@@ -78,6 +81,7 @@ import com.rofiq.launcherly.features.device_manager.view_model.DeviceManagerView
 import com.rofiq.launcherly.features.home_layout.model.LauncherThemeStyle
 import com.rofiq.launcherly.features.home_layout.view_model.HomeWidgetSettingsViewModel
 import com.rofiq.launcherly.features.tv_channels.view_model.TvChannelsViewModel
+import kotlinx.coroutines.launch
 
 data class SettingsItem(
     val title: String,
@@ -98,6 +102,8 @@ fun GuidedSettingsStep(
     val widgetSettings by homeWidgetSettingsVM.settings.collectAsState()
     val channelsState by tvChannelsVM.uiState.collectAsState()
     val authState by authVM.authState.collectAsState()
+    val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var showSignOutConfirm by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
@@ -184,9 +190,12 @@ fun GuidedSettingsStep(
                 launcherTheme = widgetSettings.launcherTheme,
                 onConfirm = {
                     showSignOutConfirm = false
-                    authVM.signOut()
-                    navController.navigate("login") {
-                        popUpTo(0) { inclusive = true }
+                    scope.launch {
+                        GoogleCredentialHelper(context).clearCredentialState()
+                        authVM.signOut()
+                        navController.navigate("login") {
+                            popUpTo(0) { inclusive = true }
+                        }
                     }
                 },
                 onDismiss = { showSignOutConfirm = false }
@@ -224,7 +233,7 @@ fun TwoPaneSettingsContent(
         "System Settings" -> "Configure Android TV network, display, accounts, and system preferences."
         "Background Settings" -> "Pick a curated image, video wallpaper, or local media file for your Home screen."
         "Favorite Apps" -> "Choose which installed apps appear directly on your Home dock."
-        "Home Widgets & Layout" -> "Choose Glassmorphism, Tizen TV OS, or Fire TV, plus clock, date, and app dock layout."
+        "Home Widgets & Layout" -> "Choose Glassmorphism, Tizen TV OS, Fire TV, or Zen Mode, plus clock, date, and app dock layout."
         "Home Channels" -> "Manage Android TV content rows from SmartTube, YouTube, Plex, Kodi, and Watch Next below your app dock."
         "Clock Format" -> "Press OK to cycle through 12-hour, 24-hour, and seconds formats."
         "Date Format" -> "Press OK to switch between full weekday and numeric date formats."
@@ -244,6 +253,7 @@ fun TwoPaneSettingsContent(
 
     val isTizenTheme = launcherTheme == LauncherThemeStyle.TIZEN_OS
     val isFireTvTheme = launcherTheme == LauncherThemeStyle.FIRE_TV
+    val isZenTheme = launcherTheme == LauncherThemeStyle.ZEN_MODE
 
     Box(
         modifier = modifier
@@ -378,6 +388,7 @@ fun TwoPaneSettingsContent(
                         toggleOn = showClockAndDate,
                         isTizenTheme = isTizenTheme,
                         isFireTvTheme = isFireTvTheme,
+                        isZenTheme = isZenTheme,
                         focusRequester = rowFocusRequesters[index],
                         onFocused = { focused ->
                             if (focused) {
@@ -403,6 +414,7 @@ private fun TwoPaneSettingsRow(
     onFocused: (Boolean) -> Unit,
     isTizenTheme: Boolean = false,
     isFireTvTheme: Boolean = false,
+    isZenTheme: Boolean = false,
 ) {
     var isFocused by remember { mutableStateOf(false) }
     val scaleState = animateFloatAsState(
@@ -422,7 +434,7 @@ private fun TwoPaneSettingsRow(
         label = "SettingsRowBorder"
     )
 
-    val isOnLightSurface = (isTizenTheme || isFireTvTheme) && isFocused
+    val isOnLightSurface = (isTizenTheme || isFireTvTheme || isZenTheme) && isFocused
     Card(
         modifier = Modifier
             .fillMaxWidth()
@@ -442,7 +454,7 @@ private fun TwoPaneSettingsRow(
             .drawWithContent {
                 drawContent()
                 val alpha = borderAlphaState.value
-                if (alpha > 0.01f && !isTizenTheme && !isFireTvTheme) {
+                if (alpha > 0.01f && !isTizenTheme && !isFireTvTheme && !isZenTheme) {
                     val cornerPx = 16.dp.toPx()
                     drawRoundRect(
                         color = TVColors.OnSurface.copy(alpha = alpha),
@@ -453,7 +465,9 @@ private fun TwoPaneSettingsRow(
             },
         colors = CardDefaults.cardColors(
             containerColor = when {
+                isZenTheme && isFocused -> TVColors.ZenWarmIvory
                 isOnLightSurface -> Color(0xFFF8FAFC)
+                isZenTheme -> TVColors.ZenWarmStone.copy(alpha = 0.90f)
                 isTizenTheme -> Color(0xFF1A1E26).copy(alpha = 0.88f)
                 isFireTvTheme -> Color(0xFF141922).copy(alpha = 0.90f)
                 isFocused -> TVColors.SurfaceVariant
@@ -463,15 +477,25 @@ private fun TwoPaneSettingsRow(
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
         shape = RoundedCornerShape(16.dp)
     ) {
-        val primaryColor = if (isOnLightSurface) Color(0xFF0B0E14) else TVColors.OnSurface
-        val secondaryColor = if (isOnLightSurface) Color(0xFF474E5A) else TVColors.OnSurfaceVariant
+        val primaryColor = when {
+            isZenTheme && isFocused -> TVColors.ZenSumiInk
+            isOnLightSurface -> Color(0xFF0B0E14)
+            else -> TVColors.OnSurface
+        }
+        val secondaryColor = when {
+            isZenTheme && isFocused -> Color(0xFF4A453E)
+            isOnLightSurface -> Color(0xFF474E5A)
+            else -> TVColors.OnSurfaceVariant
+        }
         val iconCircleBg = when {
+            isZenTheme && isFocused -> TVColors.ZenSumiInk
             isFireTvTheme && isFocused -> Color(0xFF0B0E14)
             isTizenTheme && isFocused -> Color(0xFF121418)
             isFocused -> TVColors.OnSurface
             else -> TVColors.SurfaceVariant
         }
         val iconTint = when {
+            isZenTheme && isFocused -> TVColors.ZenWarmIvory
             isOnLightSurface -> Color.White
             isFocused -> TVColors.Background
             else -> TVColors.OnSurface

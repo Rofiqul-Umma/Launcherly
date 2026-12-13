@@ -130,21 +130,50 @@ private val FireTvTypographyTokens = TvTypographyTokens(
 
 private val GoogleSansFlexMaterialTypography = buildMaterialTypography(GoogleSansFlexFontFamily)
 private val OneUiSansMaterialTypography = buildMaterialTypography(OneUiSansFontFamily)
+private val ZenTypographyTokens = TvTypographyTokens(
+    headerLarge = TextStyle(
+        fontFamily = GoogleSansFlexFontFamily,
+        fontSize = 28.sp,
+        fontWeight = FontWeight.Light,
+        letterSpacing = 0.25.sp,
+    ),
+    bodyLarge = TextStyle(
+        fontFamily = GoogleSansFlexFontFamily,
+        fontSize = 16.sp,
+        fontWeight = FontWeight.Normal,
+        letterSpacing = 0.2.sp,
+    ),
+    bodyRegular = TextStyle(
+        fontFamily = GoogleSansFlexFontFamily,
+        fontSize = 14.sp,
+        fontWeight = FontWeight.Normal,
+        letterSpacing = 0.2.sp,
+    ),
+    bodySmall = TextStyle(
+        fontFamily = GoogleSansFlexFontFamily,
+        fontSize = 12.sp,
+        fontWeight = FontWeight.Normal,
+        letterSpacing = 0.25.sp,
+    ),
+)
 
 fun tvFontFamilyForTheme(themeStyle: LauncherThemeStyle): FontFamily = when (themeStyle) {
     LauncherThemeStyle.TIZEN_OS -> OneUiSansFontFamily
-    LauncherThemeStyle.GLASSMORPHISM, LauncherThemeStyle.FIRE_TV -> GoogleSansFlexFontFamily
+    LauncherThemeStyle.GLASSMORPHISM, LauncherThemeStyle.FIRE_TV, LauncherThemeStyle.ZEN_MODE ->
+        GoogleSansFlexFontFamily
 }
 
 fun tvTypographyTokensForTheme(themeStyle: LauncherThemeStyle): TvTypographyTokens = when (themeStyle) {
     LauncherThemeStyle.TIZEN_OS -> OneUiSansTypographyTokens
     LauncherThemeStyle.FIRE_TV -> FireTvTypographyTokens
+    LauncherThemeStyle.ZEN_MODE -> ZenTypographyTokens
     LauncherThemeStyle.GLASSMORPHISM -> GoogleSansFlexTypographyTokens
 }
 
 fun materialTypographyForTheme(themeStyle: LauncherThemeStyle): Typography = when (themeStyle) {
     LauncherThemeStyle.TIZEN_OS -> OneUiSansMaterialTypography
-    LauncherThemeStyle.GLASSMORPHISM, LauncherThemeStyle.FIRE_TV -> GoogleSansFlexMaterialTypography
+    LauncherThemeStyle.GLASSMORPHISM, LauncherThemeStyle.FIRE_TV, LauncherThemeStyle.ZEN_MODE ->
+        GoogleSansFlexMaterialTypography
 }
 
 val LocalTvTypography = staticCompositionLocalOf { GoogleSansFlexTypographyTokens }

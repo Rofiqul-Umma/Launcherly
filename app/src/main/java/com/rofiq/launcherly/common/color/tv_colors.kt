@@ -14,4 +14,12 @@ object TVColors {
     val Border = Color(0xFF333333)              // Border color
     val Focused = Color(0xFF666666)             // Focus indicator
     val InputBackground = Color(0x20FFFFFF)     // Semi-transparent white
+
+    // Zen Mode palette
+    val ZenSumiInk = Color(0xFF11100E)
+    val ZenWarmStone = Color(0xFF1B1916)
+    val ZenWarmIvory = Color(0xFFF4EFE6)
+    val ZenSoftSage = Color(0xFFB7C9B5)
+    val ZenWarmUmber = Color(0xFF0D0C0A)
+    val ZenMutedText = Color(0xFFD2CCC2)
 }

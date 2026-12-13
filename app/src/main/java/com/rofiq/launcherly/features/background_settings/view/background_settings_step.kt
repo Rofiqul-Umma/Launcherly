@@ -641,6 +641,7 @@ fun AddLocalFileCard(
     val containerBg = when {
         launcherTheme == LauncherThemeStyle.TIZEN_OS -> Color(0xFF1A1E26).copy(alpha = 0.90f)
         launcherTheme == LauncherThemeStyle.FIRE_TV -> Color(0xFF141922).copy(alpha = 0.92f)
+        launcherTheme == LauncherThemeStyle.ZEN_MODE -> TVColors.ZenWarmStone.copy(alpha = 0.92f)
         else -> TVColors.Surface.copy(alpha = 0.72f)
     }
 

@@ -328,6 +328,7 @@ class TvDpadNavigationTest {
                         menuRowStyle = when (nextTheme) {
                             LauncherThemeStyle.TIZEN_OS -> MenuRowStyle.TIZEN_SQUIRCLE
                             LauncherThemeStyle.FIRE_TV -> MenuRowStyle.FIRE_TV_BANNER
+                            LauncherThemeStyle.ZEN_MODE -> MenuRowStyle.ZEN_STONE
                             LauncherThemeStyle.GLASSMORPHISM -> MenuRowStyle.GLASS_RECT
                         }
                     )
@@ -339,6 +340,7 @@ class TvDpadNavigationTest {
                         menuRowStyle = when (prevTheme) {
                             LauncherThemeStyle.TIZEN_OS -> MenuRowStyle.TIZEN_SQUIRCLE
                             LauncherThemeStyle.FIRE_TV -> MenuRowStyle.FIRE_TV_BANNER
+                            LauncherThemeStyle.ZEN_MODE -> MenuRowStyle.ZEN_STONE
                             LauncherThemeStyle.GLASSMORPHISM -> MenuRowStyle.GLASS_RECT
                         }
                     )
@@ -412,6 +414,10 @@ class TvDpadNavigationTest {
         composeRule.onRoot().performKeyInput { pressKey(Key.DirectionCenter) }
         composeRule.waitForIdle()
         composeRule.onNode(focusableItemWithText("Fire TV Tiles · Wide 16:9 full-bleed cinema tiles")).assertExists()
+
+        composeRule.onRoot().performKeyInput { pressKey(Key.DirectionCenter) }
+        composeRule.waitForIdle()
+        composeRule.onNode(focusableItemWithText("Zen Matte · Quiet warm-stone matte tiles")).assertExists()
 
         composeRule.onRoot().performKeyInput { pressKey(Key.DirectionCenter) }
         composeRule.waitForIdle()
