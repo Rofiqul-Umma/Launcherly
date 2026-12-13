@@ -1,5 +1,6 @@
 <resources>
     <string name="app_name">Launcherly</string>
+    <string name="launcherly_startup_status">Checking sign-in…</string>
     <string name="select_local_image">Select Local Image</string>
     <string name="select_local_video">Select Local Video</string>
     <string name="local_file_picker_title">Choose Local Background</string>

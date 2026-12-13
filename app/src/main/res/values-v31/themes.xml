@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <style name="Theme.Launcherly.Starting" parent="Theme.Launcherly">
+        <item name="android:windowBackground">@color/launcherly_auth_background</item>
+        <item name="android:windowSplashScreenBackground">@color/launcherly_auth_background</item>
+        <item name="android:windowSplashScreenAnimatedIcon">@drawable/ic_launcher_foreground</item>
+    </style>
+</resources>

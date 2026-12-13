@@ -60,6 +60,7 @@ class MainActivity : ComponentActivity() {
     private var timeReceiver: TimeChangeReceiver? = null
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        setTheme(R.style.Theme_Launcherly)
         super.onCreate(savedInstanceState)
 
         val appColorScheme = darkColorScheme(

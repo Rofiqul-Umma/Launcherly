@@ -39,16 +39,12 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.res.colorResource
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
-import androidx.compose.ui.semantics.contentDescription
-import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -68,8 +64,6 @@ import com.rofiq.launcherly.features.auth.view_model.AuthState
 import com.rofiq.launcherly.features.auth.view_model.AuthUnauthenticated
 import com.rofiq.launcherly.features.auth.view_model.AuthViewModel
 import kotlinx.coroutines.launch
-
-private val LoginObsidian = Color(0xFF10140F)
 
 @Composable
 fun LoginPage(
@@ -128,45 +122,18 @@ private fun SplitHeroLogin(
     isLoading: Boolean,
     onSignInClick: () -> Unit,
 ) {
+    val background = colorResource(R.color.launcherly_auth_background)
     Row(
         modifier = Modifier
             .fillMaxSize()
-            .background(LoginObsidian)
+            .background(background)
     ) {
         Box(
             modifier = Modifier
-                .weight(0.55f)
+                .weight(AUTH_ARTWORK_FRACTION)
                 .fillMaxHeight()
         ) {
-            Image(
-                painter = painterResource(R.drawable.launcherly_login_hero),
-                contentDescription = null,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier.fillMaxSize()
-            )
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(
-                        Brush.horizontalGradient(
-                            0f to Color.Transparent,
-                            0.55f to Color.Transparent,
-                            0.80f to LoginObsidian.copy(alpha = 0.55f),
-                            1f to LoginObsidian
-                        )
-                    )
-            )
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(
-                        Brush.verticalGradient(
-                            0f to LoginObsidian.copy(alpha = 0.12f),
-                            0.54f to Color.Transparent,
-                            1f to LoginObsidian.copy(alpha = 0.86f)
-                        )
-                    )
-            )
+            LauncherlyAuthArtwork(Modifier.matchParentSize())
 
             Column(
                 modifier = Modifier
@@ -190,9 +157,8 @@ private fun SplitHeroLogin(
             verticalArrangement = Arrangement.Center,
             horizontalAlignment = Alignment.Start,
             modifier = Modifier
-                .weight(0.45f)
+                .weight(1f - AUTH_ARTWORK_FRACTION)
                 .fillMaxHeight()
-                .background(LoginObsidian)
                 .padding(horizontal = 56.dp)
         ) {
             Text(
@@ -238,28 +204,6 @@ private fun SplitHeroLogin(
     }
 }
 
-@Composable
-private fun LauncherlyBrandLockup() {
-    val appName = stringResource(R.string.app_name)
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier.semantics { contentDescription = appName }
-    ) {
-        Image(
-            painter = painterResource(R.drawable.launcherly_icon),
-            contentDescription = null,
-            modifier = Modifier.size(48.dp)
-        )
-        Spacer(modifier = Modifier.width(16.dp))
-        Image(
-            painter = painterResource(R.drawable.launcherly_wordmark),
-            contentDescription = null,
-            alignment = Alignment.CenterStart,
-            modifier = Modifier.size(width = 210.dp, height = 44.dp)
-        )
-    }
-}
-
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun GoogleSignInPillButton(
@@ -267,6 +211,7 @@ private fun GoogleSignInPillButton(
     onConfirm: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val contentColor = colorResource(R.color.launcherly_auth_background)
     val buttonFocusRequester = remember { FocusRequester() }
     var isFocused by remember { mutableStateOf(false) }
 
@@ -316,7 +261,7 @@ private fun GoogleSignInPillButton(
             Text(
                 text = "Signing in...",
                 style = TVTypography.BodyLarge.copy(
-                    color = LoginObsidian,
+                    color = contentColor,
                     fontWeight = FontWeight.SemiBold,
                     fontSize = 15.sp
                 )
@@ -331,7 +276,7 @@ private fun GoogleSignInPillButton(
             Text(
                 text = "Sign in with Google",
                 style = TVTypography.BodyLarge.copy(
-                    color = LoginObsidian,
+                    color = contentColor,
                     fontWeight = FontWeight.SemiBold,
                     fontSize = 15.sp
                 )

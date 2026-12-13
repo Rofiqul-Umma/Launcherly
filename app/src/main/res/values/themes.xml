@@ -1,4 +1,8 @@
 <resources>
 
     <style name="Theme.Launcherly" parent="Theme.AppCompat.DayNight.NoActionBar" />
+
+    <style name="Theme.Launcherly.Starting" parent="Theme.Launcherly">
+        <item name="android:windowBackground">@drawable/launcherly_starting_window</item>
+    </style>
 </resources>
