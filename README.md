@@ -130,7 +130,7 @@ Configure the Home screen layout in real time using the live 16:9 miniature TV p
 - Split-hero sign-in screen (custom Launcherly hero artwork & brand wordmark lockup paired with an obsidian sign-in panel) checked at startup (`CheckLoginPage` → `LoginPage`) using **Firebase Authentication** backed by **AndroidX Credential Manager** and **Google Identity Services (`GetSignInWithGoogleOption`)**.
 - Signed-in TV accounts persist via `FirebaseAuth`, and users can view their email or sign out anytime under **Settings → Account**.
 
-![Sign In Screen](docs/screenshots/login.png)
+![Sign In Screen](docs/screenshots/login-google-signin.png)
 
 ---
 
