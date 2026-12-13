@@ -75,7 +75,7 @@ import com.rofiq.launcherly.common.color.TVColors
 import com.rofiq.launcherly.common.input.onTvConfirm
 import com.rofiq.launcherly.common.input.requestFocusSafely
 import com.rofiq.launcherly.common.text_style.TVTypography
-import com.rofiq.launcherly.common.widgets.LoadingIndicator
+import com.rofiq.launcherly.common.widgets.FocusTileProgressIndicator
 import com.rofiq.launcherly.features.background_settings.model.BackgroundSetting
 import com.rofiq.launcherly.features.background_settings.model.BackgroundType
 import com.rofiq.launcherly.features.background_settings.view_model.BackgroundSettingsLoaded
@@ -115,7 +115,7 @@ fun BackgroundSettingsStep(
                     modifier = Modifier.fillMaxSize(),
                     contentAlignment = Alignment.Center
                 ) {
-                    LoadingIndicator()
+                    FocusTileProgressIndicator(color = TVColors.OnSurface, size = 35.dp)
                 }
             }
 
@@ -376,7 +376,7 @@ private fun ImageCardContent(
                 modifier = Modifier.fillMaxSize(),
                 contentAlignment = Alignment.Center
             ) {
-                LoadingIndicator()
+                FocusTileProgressIndicator(color = TVColors.OnSurface, size = 35.dp)
             }
         }
         GlideImage(

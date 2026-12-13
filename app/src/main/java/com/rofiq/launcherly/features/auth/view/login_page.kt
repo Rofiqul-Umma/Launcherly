@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Error
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -56,7 +55,7 @@ import com.rofiq.launcherly.common.input.onTvConfirm
 import com.rofiq.launcherly.common.input.requestFocusSafely
 import com.rofiq.launcherly.common.text_style.TVTypography
 import com.rofiq.launcherly.common.widgets.CardNotification
-import com.rofiq.launcherly.common.widgets.LoadingIndicator
+import com.rofiq.launcherly.common.widgets.FocusTileProgressIndicator
 import com.rofiq.launcherly.features.auth.service.GoogleCredentialHelper
 import com.rofiq.launcherly.features.auth.view_model.AuthAuthenticated
 import com.rofiq.launcherly.features.auth.view_model.AuthLoading
@@ -204,7 +203,6 @@ private fun SplitHeroLogin(
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 private fun GoogleSignInPillButton(
     isLoading: Boolean,
@@ -256,7 +254,7 @@ private fun GoogleSignInPillButton(
             .padding(horizontal = 24.dp)
     ) {
         if (isLoading) {
-            LoadingIndicator(size = 24)
+            FocusTileProgressIndicator(color = Color(0xFF456117))
             Spacer(modifier = Modifier.width(12.dp))
             Text(
                 text = "Signing in...",

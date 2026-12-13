@@ -64,6 +64,7 @@ import com.rofiq.launcherly.features.home.view_model.HomeViewModel
 import com.rofiq.launcherly.features.home_layout.model.ClockWidgetPosition
 import com.rofiq.launcherly.features.home_layout.model.HomeWidgetSettings
 import com.rofiq.launcherly.features.home_layout.model.LauncherThemeStyle
+import com.rofiq.launcherly.features.home.view.homeAccentColor
 import com.rofiq.launcherly.features.home_layout.model.MenuRowPosition
 import com.rofiq.launcherly.features.tv_channels.model.TvChannelProgram
 import com.rofiq.launcherly.features.tv_channels.model.TvChannelRow
@@ -322,7 +323,8 @@ private fun TizenAppShelfSection(
         allowLeftExit = true,
         startContentPadding = startInset,
         endContentPadding = endInset,
-        firstItemFocusRequester = dockFocusRequester
+        firstItemFocusRequester = dockFocusRequester,
+        loadingColor = widgetSettings.launcherTheme.homeAccentColor
     )
 }
 

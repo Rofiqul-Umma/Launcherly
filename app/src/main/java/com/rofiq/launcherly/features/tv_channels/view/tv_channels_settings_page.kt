@@ -63,7 +63,7 @@ import com.rofiq.launcherly.common.color.TVColors
 import com.rofiq.launcherly.common.input.onTvConfirm
 import com.rofiq.launcherly.common.input.requestFocusSafely
 import com.rofiq.launcherly.common.text_style.TVTypography
-import com.rofiq.launcherly.common.widgets.LoadingIndicator
+import com.rofiq.launcherly.common.widgets.FocusTileProgressIndicator
 import com.rofiq.launcherly.features.guided_settings.view.GuidedStepLayout
 import com.rofiq.launcherly.features.tv_channels.model.TvChannelRow
 import com.rofiq.launcherly.features.tv_channels.service.TvChannelsService
@@ -156,7 +156,7 @@ fun TvChannelsSettingsContent(
                         Icon(
                             imageVector = Icons.Default.LiveTv,
                             contentDescription = null,
-                            tint = Color(0xFF93C5FD),
+                            tint = TVColors.AccentBlue,
                             modifier = Modifier.size(28.dp)
                         )
                         Text(
@@ -178,7 +178,7 @@ fun TvChannelsSettingsContent(
                     Text(
                         text = "ADB option (no root): adb shell pm grant com.rofiq.launcherly android.permission.READ_TV_LISTINGS",
                         style = TVTypography.BodySmall.copy(
-                            color = Color(0xFF93C5FD),
+                            color = TVColors.AccentBlue,
                             fontFamily = FontFamily.Monospace,
                             fontSize = 12.sp
                         )
@@ -249,7 +249,7 @@ fun TvChannelsSettingsContent(
                         .fillMaxWidth()
                         .padding(vertical = 24.dp)
                 ) {
-                    LoadingIndicator()
+                    FocusTileProgressIndicator(color = TVColors.AccentBlue, size = 35.dp)
                 }
             }
         } else if (uiState.allChannels.isEmpty()) {

@@ -65,7 +65,7 @@ import com.rofiq.launcherly.common.color.TVColors
 import com.rofiq.launcherly.common.input.onTvConfirm
 import com.rofiq.launcherly.common.input.requestFocusSafely
 import com.rofiq.launcherly.common.text_style.TVTypography
-import com.rofiq.launcherly.common.widgets.LoadingIndicator
+import com.rofiq.launcherly.common.widgets.FocusTileProgressIndicator
 import com.rofiq.launcherly.features.background_settings.model.BackgroundType
 import com.rofiq.launcherly.features.background_settings.model.MediaItemModel
 import com.rofiq.launcherly.features.background_settings.view_model.BackgroundSettingsViewModel
@@ -181,7 +181,7 @@ fun TVFilePicker(
                             contentAlignment = Alignment.Center,
                             modifier = Modifier.fillMaxSize()
                         ) {
-                            LoadingIndicator()
+                            FocusTileProgressIndicator(color = TVColors.OnSurface, size = 35.dp)
                         }
                     }
 
@@ -344,7 +344,7 @@ fun TVFilePicker(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.spacedBy(12.dp)
                 ) {
-                    LoadingIndicator()
+                    FocusTileProgressIndicator(color = TVColors.OnSurface, size = 35.dp)
                     Text(
                         text = "Applying background...",
                         style = TVTypography.BodyLarge,

@@ -45,7 +45,7 @@ import com.rofiq.launcherly.common.color.TVColors
 import com.rofiq.launcherly.common.input.onTvConfirm
 import com.rofiq.launcherly.common.input.requestFocusSafely
 import com.rofiq.launcherly.common.text_style.TVTypography
-import com.rofiq.launcherly.common.widgets.LoadingIndicator
+import com.rofiq.launcherly.common.widgets.FocusTileProgressIndicator
 import com.rofiq.launcherly.features.favorite_apps.view_model.AllAppsErrorState
 import com.rofiq.launcherly.features.favorite_apps.view_model.AllAppsLoadedState
 import com.rofiq.launcherly.features.favorite_apps.view_model.FavoriteAppsLoadedState
@@ -126,7 +126,7 @@ fun FavoriteAppsSettingsPage(
                     modifier = Modifier.fillMaxSize(),
                     contentAlignment = Alignment.Center
                 ) {
-                    LoadingIndicator()
+                    FocusTileProgressIndicator(color = TVColors.OnSurface, size = 35.dp)
                 }
             }
         }

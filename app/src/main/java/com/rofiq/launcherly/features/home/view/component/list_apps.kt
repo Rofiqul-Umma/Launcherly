@@ -1,10 +1,10 @@
 package com.rofiq.launcherly.features.home.view.component
 
 import android.graphics.drawable.AdaptiveIconDrawable
-import android.util.Log
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
@@ -59,13 +58,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.zIndex
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleResumeEffect
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.bumptech.glide.integration.compose.ExperimentalGlideComposeApi
 import com.bumptech.glide.integration.compose.GlideImage
 import com.rofiq.launcherly.common.color.TVColors
 import com.rofiq.launcherly.common.input.onTvConfirm
 import com.rofiq.launcherly.common.input.requestFocusSafely
 import com.rofiq.launcherly.common.text_style.TVTypography
-import com.rofiq.launcherly.common.widgets.LoadingIndicator
+import com.rofiq.launcherly.common.widgets.FocusTileProgressIndicator
 import com.rofiq.launcherly.features.home.model.AppInfoModel
 import com.rofiq.launcherly.features.home.view_model.HomeEmptyFetchAppsState
 import com.rofiq.launcherly.features.home.view_model.HomeErrorFetchAppsState
@@ -75,9 +77,7 @@ import com.rofiq.launcherly.features.home.view_model.HomeLoadingFetchAppsState
 import com.rofiq.launcherly.features.home.view_model.HomeState
 import com.rofiq.launcherly.features.home.view_model.HomeViewModel
 import com.rofiq.launcherly.features.home_layout.model.MenuRowStyle
-import com.rofiq.launcherly.features.launch_app.view_model.LaunchAppError
 import com.rofiq.launcherly.features.launch_app.view_model.LaunchAppLoading
-import com.rofiq.launcherly.features.launch_app.view_model.LaunchAppSuccess
 import com.rofiq.launcherly.features.launch_app.view_model.LaunchAppViewModel
 
 @Immutable
@@ -196,17 +196,14 @@ fun ListApps(
     startContentPadding: Dp = 14.dp,
     endContentPadding: Dp = 14.dp,
     firstItemFocusRequester: FocusRequester? = null,
+    loadingColor: Color = TVColors.AccentBlue,
 ) {
     val homeState by homeVM.homeState.collectAsState()
     val launchAppState by launchAppVM.launchAppState.collectAsState()
+    val lifecycle = LocalLifecycleOwner.current.lifecycle
 
-    when (val state = launchAppState) {
-        is LaunchAppLoading -> {}
-        is LaunchAppSuccess -> {}
-        is LaunchAppError -> {
-            Log.e("LAUNCH_APP_ERROR", state.message)
-        }
-        else -> {}
+    LifecycleResumeEffect(launchAppVM) {
+        onPauseOrDispose { launchAppVM.cancelPendingLaunch() }
     }
 
     ListAppsContent(
@@ -218,11 +215,16 @@ fun ListApps(
         startContentPadding = startContentPadding,
         endContentPadding = endContentPadding,
         firstItemFocusRequester = firstItemFocusRequester,
-        onLaunchApp = { packageName -> launchAppVM.launchApp(packageName) }
+        loadingColor = loadingColor,
+        launchingPackageName = (launchAppState as? LaunchAppLoading)?.packageName,
+        onLaunchApp = { packageName ->
+            if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
+                launchAppVM.launchApp(packageName)
+            }
+        }
     )
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun ListAppsContent(
     homeState: HomeState,
@@ -233,6 +235,8 @@ fun ListAppsContent(
     startContentPadding: Dp = 14.dp,
     endContentPadding: Dp = 14.dp,
     firstItemFocusRequester: FocusRequester? = null,
+    loadingColor: Color = TVColors.AccentBlue,
+    launchingPackageName: String? = null,
     onLaunchApp: (String) -> Unit,
 ) {
     val firstAppFocusRequester = remember(firstItemFocusRequester) {
@@ -272,7 +276,7 @@ fun ListAppsContent(
     ) {
         when (homeState) {
             is HomeInitialState, is HomeLoadingFetchAppsState -> {
-                LoadingIndicator()
+                FocusTileProgressIndicator(color = loadingColor, size = 35.dp)
             }
 
             is HomeLoadedFetchAppState -> {
@@ -342,6 +346,9 @@ fun ListAppsContent(
                                 isFirst = index == 0,
                                 isLast = index == apps.lastIndex,
                                 allowLeftExit = allowLeftExit,
+                                launchEnabled = launchingPackageName == null,
+                                isLaunching = launchingPackageName == app.packageName,
+                                loadingColor = loadingColor,
                                 focusRequester = if (index == 0) firstAppFocusRequester else null,
                                 onFirstFocusChanged = if (index == 0) {
                                     { focused -> isFirstItemFocused = focused }
@@ -388,6 +395,9 @@ private fun AppDockItem(
     isFirst: Boolean,
     isLast: Boolean,
     allowLeftExit: Boolean,
+    launchEnabled: Boolean,
+    isLaunching: Boolean,
+    loadingColor: Color,
     focusRequester: FocusRequester?,
     onFirstFocusChanged: ((Boolean) -> Unit)? = null,
     onLaunchApp: () -> Unit,
@@ -428,7 +438,7 @@ private fun AppDockItem(
                 isFocused = it.isFocused
                 onFirstFocusChanged?.invoke(it.isFocused)
             }
-            .onTvConfirm(onConfirm = onLaunchApp)
+            .onTvConfirm(enabled = launchEnabled, onConfirm = onLaunchApp)
             .onKeyEvent { keyEvent ->
                 if (keyEvent.type == KeyEventType.KeyDown &&
                     ((keyEvent.key == Key.DirectionLeft && isFirst && !allowLeftExit) ||
@@ -795,6 +805,17 @@ private fun AppDockItem(
                         ) { requestBuilder ->
                             requestBuilder.override(160, 160)
                         }
+                    }
+                }
+                if (isLaunching) {
+                    Box(
+                        modifier = Modifier
+                            .matchParentSize()
+                            .background(Color.Black.copy(alpha = 0.76f))
+                            .testTag("app_launch_progress"),
+                        contentAlignment = Alignment.Center
+                    ) {
+                        FocusTileProgressIndicator(color = loadingColor, size = 35.dp)
                     }
                 }
             }

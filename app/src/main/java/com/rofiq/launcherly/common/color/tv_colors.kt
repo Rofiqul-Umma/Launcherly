@@ -10,6 +10,7 @@ object TVColors {
     val OnSurface = Color(0xFFFFFFFF)           // White text
     val OnSurfaceVariant = Color(0xFFB3B3B3)    // Light grey text
     val OnSurfaceSecondary = Color(0xFF808080)   // Medium grey text
+    val AccentBlue = Color(0xFF93C5FD)
     val Border = Color(0xFF333333)              // Border color
     val Focused = Color(0xFF666666)             // Focus indicator
     val InputBackground = Color(0x20FFFFFF)     // Semi-transparent white

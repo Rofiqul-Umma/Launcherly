@@ -28,7 +28,6 @@ import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material.icons.filled.WifiOff
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
@@ -66,7 +65,7 @@ import com.rofiq.launcherly.common.color.TVColors
 import com.rofiq.launcherly.common.input.onTvConfirm
 import com.rofiq.launcherly.common.input.requestFocusSafely
 import com.rofiq.launcherly.common.text_style.TVTypography
-import com.rofiq.launcherly.common.widgets.LoadingIndicator
+import com.rofiq.launcherly.common.widgets.FocusTileProgressIndicator
 import com.rofiq.launcherly.features.background_settings.view.DynamicBackground
 import com.rofiq.launcherly.features.background_settings.view_model.BackgroundSettingsViewModel
 import com.rofiq.launcherly.features.check_internet.view_model.CheckInternetIsConnected
@@ -643,7 +642,13 @@ private fun GlassmorphismHeroContent(
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
+internal val LauncherThemeStyle.homeAccentColor: Color
+    get() = when (this) {
+        LauncherThemeStyle.FIRE_TV -> TVColors.OnSurface.copy(alpha = 0.75f)
+        LauncherThemeStyle.TIZEN_OS -> TVColors.OnSurface
+        LauncherThemeStyle.GLASSMORPHISM -> TVColors.AccentBlue
+    }
+
 @Composable
 private fun ClockAndDateSection(
     dateTimeVM: FetchDateTimeViewModel,
@@ -656,18 +661,13 @@ private fun ClockAndDateSection(
 
     if (clockSettings.hideDateTime) return
 
+    val accentColor = widgetSettings.launcherTheme.homeAccentColor
     when (val state = fetchDateTimeState) {
-        is FetchDateTimeLoading -> LoadingIndicator()
+        is FetchDateTimeLoading -> FocusTileProgressIndicator(color = accentColor, size = 35.dp)
         is FetchDateTimeSuccess -> {
             val timeText = state.dateTime.time
             val dateText = state.dateTime.date
             val dateStyle = widgetSettings.dateWidgetStyle
-            val accentColor = when (widgetSettings.launcherTheme) {
-                LauncherThemeStyle.FIRE_TV -> Color.White.copy(alpha = 0.75f)
-                LauncherThemeStyle.TIZEN_OS -> Color(0xFFFFFFFF)
-                LauncherThemeStyle.GLASSMORPHISM -> Color(0xFF93C5FD)
-            }
-
             val timeTextStyle: TextStyle = when (widgetSettings.clockWidgetStyle) {
                 ClockWidgetStyle.MINIMAL -> TVTypography.HeaderLarge.copy(
                     color = TVColors.OnSurface,
