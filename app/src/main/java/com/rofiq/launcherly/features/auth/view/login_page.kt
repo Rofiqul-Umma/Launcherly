@@ -20,7 +20,6 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Error
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
@@ -47,6 +46,9 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -67,7 +69,7 @@ import com.rofiq.launcherly.features.auth.view_model.AuthUnauthenticated
 import com.rofiq.launcherly.features.auth.view_model.AuthViewModel
 import kotlinx.coroutines.launch
 
-private val LoginObsidian = Color(0xFF0B0E14)
+private val LoginObsidian = Color(0xFF10140F)
 
 @Composable
 fun LoginPage(
@@ -137,7 +139,7 @@ private fun SplitHeroLogin(
                 .fillMaxHeight()
         ) {
             Image(
-                painter = painterResource(id = R.raw.default_background_image),
+                painter = painterResource(R.drawable.launcherly_login_hero),
                 contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize()
@@ -147,11 +149,10 @@ private fun SplitHeroLogin(
                     .fillMaxSize()
                     .background(
                         Brush.horizontalGradient(
-                            colors = listOf(
-                                LoginObsidian.copy(alpha = 0.30f),
-                                LoginObsidian.copy(alpha = 0.55f),
-                                LoginObsidian
-                            )
+                            0f to Color.Transparent,
+                            0.55f to Color.Transparent,
+                            0.80f to LoginObsidian.copy(alpha = 0.55f),
+                            1f to LoginObsidian
                         )
                     )
             )
@@ -160,10 +161,9 @@ private fun SplitHeroLogin(
                     .fillMaxSize()
                     .background(
                         Brush.verticalGradient(
-                            colors = listOf(
-                                Color.Transparent,
-                                LoginObsidian.copy(alpha = 0.85f)
-                            )
+                            0f to LoginObsidian.copy(alpha = 0.12f),
+                            0.54f to Color.Transparent,
+                            1f to LoginObsidian.copy(alpha = 0.86f)
                         )
                     )
             )
@@ -173,18 +173,8 @@ private fun SplitHeroLogin(
                     .align(Alignment.BottomStart)
                     .padding(56.dp)
             ) {
-                LauncherlyLogoBadge()
-                Spacer(modifier = Modifier.height(20.dp))
-                Text(
-                    text = "Launcherly",
-                    style = TVTypography.HeaderLarge.copy(
-                        color = TVColors.OnSurface,
-                        fontSize = 40.sp,
-                        fontWeight = FontWeight.Bold,
-                        letterSpacing = (-0.5).sp
-                    )
-                )
-                Spacer(modifier = Modifier.height(8.dp))
+                LauncherlyBrandLockup()
+                Spacer(modifier = Modifier.height(16.dp))
                 Text(
                     text = "A calm, customizable home screen built for Android TV.",
                     style = TVTypography.BodyLarge.copy(
@@ -249,20 +239,23 @@ private fun SplitHeroLogin(
 }
 
 @Composable
-private fun LauncherlyLogoBadge() {
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier = Modifier
-            .size(56.dp)
-            .clip(RoundedCornerShape(16.dp))
-            .background(Color.White.copy(alpha = 0.12f))
-            .border(1.dp, Color.White.copy(alpha = 0.20f), RoundedCornerShape(16.dp))
-            .padding(10.dp)
+private fun LauncherlyBrandLockup() {
+    val appName = stringResource(R.string.app_name)
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.semantics { contentDescription = appName }
     ) {
         Image(
-            painter = painterResource(id = R.drawable.launcherly_icon),
-            contentDescription = "Launcherly Logo",
-            modifier = Modifier.fillMaxSize()
+            painter = painterResource(R.drawable.launcherly_icon),
+            contentDescription = null,
+            modifier = Modifier.size(48.dp)
+        )
+        Spacer(modifier = Modifier.width(16.dp))
+        Image(
+            painter = painterResource(R.drawable.launcherly_wordmark),
+            contentDescription = null,
+            alignment = Alignment.CenterStart,
+            modifier = Modifier.size(width = 210.dp, height = 44.dp)
         )
     }
 }

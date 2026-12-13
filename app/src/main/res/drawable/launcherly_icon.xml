@@ -2,15 +2,17 @@
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="48dp"
     android:height="48dp"
-    android:viewportWidth="1254"
-    android:viewportHeight="1254">
-    <path
-        android:fillColor="#F3F1E8"
-        android:pathData="M 363,261 H 660 C 686,261 705,281 705,308 V 425 C 705,450 686,471 660,471 H 482 C 466,471 453,484 453,500 V 680 C 453,691 449,700 441,708 L 308,839 C 301,846 291,845 281,840 C 264,831 255,811 255,788 V 371 C 255,310 302,261 363,261 Z" />
-    <path
-        android:fillColor="#F3F1E8"
-        android:pathData="M 830,560 H 953 C 979,560 998,580 998,606 V 884 C 998,945 950,993 888,993 H 406 C 383,993 362,983 356,964 C 350,949 357,932 373,916 L 499,788 C 506,781 516,777 527,777 H 760 C 774,777 786,766 786,751 V 606 C 786,580 805,560 830,560 Z" />
-    <path
-        android:fillColor="#C8F761"
-        android:pathData="M 786,261 H 937 C 970,261 998,288 998,322 V 477 C 998,511 970,538 937,538 H 786 C 752,538 725,511 725,477 V 322 C 725,288 752,261 786,261 Z" />
+    android:viewportWidth="768"
+    android:viewportHeight="768">
+    <group android:translateX="-243" android:translateY="-243">
+        <path
+            android:fillColor="#F3F1E8"
+            android:pathData="M 363,261 H 660 C 686,261 705,281 705,308 V 425 C 705,450 686,471 660,471 H 482 C 466,471 453,484 453,500 V 680 C 453,691 449,700 441,708 L 308,839 C 301,846 291,845 281,840 C 264,831 255,811 255,788 V 371 C 255,310 302,261 363,261 Z" />
+        <path
+            android:fillColor="#F3F1E8"
+            android:pathData="M 830,560 H 953 C 979,560 998,580 998,606 V 884 C 998,945 950,993 888,993 H 406 C 383,993 362,983 356,964 C 350,949 357,932 373,916 L 499,788 C 506,781 516,777 527,777 H 760 C 774,777 786,766 786,751 V 606 C 786,580 805,560 830,560 Z" />
+        <path
+            android:fillColor="#C8F761"
+            android:pathData="M 786,261 H 937 C 970,261 998,288 998,322 V 477 C 998,511 970,538 937,538 H 786 C 752,538 725,511 725,477 V 322 C 725,288 752,261 786,261 Z" />
+    </group>
 </vector>
