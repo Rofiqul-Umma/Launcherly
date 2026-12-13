@@ -568,9 +568,11 @@ private fun AppDockItem(
                 .height(spec.tileHeight)
                 .graphicsLayer {
                     val p = focusProgressState.value
-                    val s = 1f + (if (spec.tizenEmboSurface) 0.10f else 0.08f) * p
-                    scaleX = s
-                    scaleY = s
+                    if (!spec.zenMatteSurface) {
+                        val s = 1f + (if (spec.tizenEmboSurface) 0.10f else 0.08f) * p
+                        scaleX = s
+                        scaleY = s
+                    }
                     translationY = -spec.lift.toPx() * p
                 }
                 .then(
@@ -604,11 +606,8 @@ private fun AppDockItem(
                     }
                 )
         ) {
-            Box(
-                contentAlignment = Alignment.Center,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .clip(if (spec.tizenEmboSurface) TizenSquircleShape else RoundedCornerShape(spec.cornerRadius))
+            val cardSurfaceModifier = Modifier
+                .clip(if (spec.tizenEmboSurface) TizenSquircleShape else RoundedCornerShape(spec.cornerRadius))
                     .drawWithCache {
                         val corner = CornerRadius(spec.cornerRadius.toPx(), spec.cornerRadius.toPx())
                         val squirclePath = if (spec.tizenEmboSurface) buildTizenSquirclePath(size) else null
@@ -849,8 +848,60 @@ private fun AppDockItem(
                             }
                         }
                     }
-            ) {
-                when {
+
+            if (spec.zenMatteSurface) {
+                Box(
+                    modifier = Modifier
+                        .matchParentSize()
+                        .graphicsLayer {
+                            val s = 1f + 0.08f * focusProgressState.value
+                            scaleX = s
+                            scaleY = s
+                        }
+                        .then(cardSurfaceModifier)
+                )
+                if (brandPreset != null && brandMarkRes != null) {
+                    MenuAppMark(
+                        markRes = brandMarkRes,
+                        modifier = Modifier
+                            .testTag("menu_app_art_${brandPreset.name.lowercase()}")
+                            .size(
+                                width = minOf(spec.tileWidth - 14.dp, 84.dp),
+                                height = spec.iconSize
+                            )
+                    )
+                } else {
+                    GlideImage(
+                        model = app.icon,
+                        contentDescription = app.name,
+                        modifier = Modifier.size(spec.iconSize)
+                    ) { requestBuilder ->
+                        requestBuilder.override(160, 160)
+                    }
+                }
+                if (isLaunching) {
+                    Box(
+                        modifier = Modifier
+                            .matchParentSize()
+                            .graphicsLayer {
+                                val s = 1f + 0.08f * focusProgressState.value
+                                scaleX = s
+                                scaleY = s
+                            }
+                            .clip(RoundedCornerShape(spec.cornerRadius))
+                            .background(Color.Black.copy(alpha = 0.76f))
+                            .testTag("app_launch_progress")
+                    )
+                    FocusTileProgressIndicator(color = loadingColor, size = 35.dp)
+                }
+            } else {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .then(cardSurfaceModifier)
+                ) {
+                    when {
                     tizenBrandPreset != null -> {
                         TizenCustomAppArtwork(
                             preset = tizenBrandPreset,
@@ -956,6 +1007,7 @@ private fun AppDockItem(
                         FocusTileProgressIndicator(color = loadingColor, size = 35.dp)
                     }
                 }
+            }
             }
         }
 

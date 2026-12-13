@@ -127,7 +127,7 @@ fun HomeCommandBar(
             .neutralGlassSurface(CircleShape)
             .padding(4.dp)
 
-        CommandBarStyle.ZEN -> modifier
+        CommandBarStyle.ZEN -> modifier.padding(horizontal = 6.dp, vertical = 4.dp)
     }
 
     val onlineDotColor = when {
