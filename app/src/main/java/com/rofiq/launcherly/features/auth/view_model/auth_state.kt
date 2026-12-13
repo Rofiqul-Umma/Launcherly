@@ -1,5 +1,7 @@
 package com.rofiq.launcherly.features.auth.view_model
 
+import com.rofiq.launcherly.features.auth.model.AuthUser
+
 interface AuthState
 
 // initial state
@@ -9,7 +11,7 @@ object AuthInitial : AuthState
 object AuthLoading : AuthState
 
 // authenticated state
-object AuthAuthenticated : AuthState
+data class AuthAuthenticated(val user: AuthUser) : AuthState
 
 // unauthenticated state
 data class AuthUnauthenticated(

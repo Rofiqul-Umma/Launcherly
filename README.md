@@ -1,6 +1,6 @@
 # Launcherly
 
-A modern, customizable Android TV & Google TV launcher built with Jetpack Compose, featuring three distinct TV design systems (**Glassmorphism**, **Tizen TV OS**, and **Fire TV**), five customizable clock styles (including **Ambient Bar**), flexible date/dock layouts, dynamic image and looping video wallpapers, and smooth D-pad navigation.
+A modern, customizable Android TV & Google TV launcher built with Jetpack Compose, featuring three distinct TV design systems (**Glassmorphism**, **Tizen TV OS**, and **Fire TV**), five customizable clock styles (including **Ambient Bar**), flexible date/dock layouts, **Android TV Home Screen Channels (`TvProvider` & Watch Next)**, **Firebase Google Sign-In**, dynamic image and looping video wallpapers, and smooth D-pad navigation.
 
 ![Android TV API 28–36](https://img.shields.io/badge/Android%20TV-API%2028--36-3DDC84?logo=android&logoColor=white)
 ![Kotlin 2.2.10](https://img.shields.io/badge/Kotlin-2.2.10-7F52FF?logo=kotlin&logoColor=white)
@@ -19,8 +19,9 @@ A modern, customizable Android TV & Google TV launcher built with Jetpack Compos
   - [3. Dynamic Image & Video Wallpapers](#3-dynamic-image--video-wallpapers)
   - [4. Local Media Picker](#4-local-media-picker)
   - [5. App Dock & Favorite Apps Management](#5-app-dock--favorite-apps-management)
-  - [6. Two-Pane Guided Settings, Clock & Network Controls](#6-two-pane-guided-settings-clock--network-controls)
-  - [7. Access-Code Sign-In](#7-access-code-sign-in)
+  - [6. Home Screen Channels (TvProvider & Watch Next)](#6-home-screen-channels-tvprovider--watch-next)
+  - [7. Two-Pane Guided Settings, Clock, Account & Network Controls](#7-two-pane-guided-settings-clock-account--network-controls)
+  - [8. Google Sign-In (Firebase Authentication)](#8-google-sign-in-firebase-authentication)
 - [How to Set Launcherly as the Default Launcher on Android TV](#how-to-set-launcherly-as-the-default-launcher-on-android-tv)
   - [Prerequisites](#prerequisites)
   - [Method 1: Using ADB (Recommended for Android TV & Google TV)](#method-1-using-adb-recommended-for-android-tv--google-tv)
@@ -40,7 +41,7 @@ A modern, customizable Android TV & Google TV launcher built with Jetpack Compos
 Switch between three complete visual experiences in **Home Widgets & Layout**:
 
 - **Glassmorphism (Default)**: Neutral frosted-glass top capsule (single `All apps` / `Favorites` mode toggle, Settings, and live Wi-Fi status), Roboto typography, top and bottom legibility scrims, and draw-phase-only focus lift animations tuned for smooth D-pad scrolling.
-- **Tizen TV OS**: Samsung One UI TV–inspired left vertical navigation rail (single `All Apps` / `Favorites` mode toggle, `Settings`, `Online`/`Offline`), bundled **One UI Sans** variable typography, and continuous superellipse **Tizen Squircle** tiles with specular embo rims and full-bleed custom brand artwork for popular TV apps (YouTube, YouTube Music, Netflix, Spotify, Prime Video, Disney+, HBO Max, Vidio, Vision+, iQIYI, Play Store, Play Games, Settings, and Browser — see [APP_ARTWORK.md](app/APP_ARTWORK.md)).
+- **Tizen TV OS**: Samsung One UI TV–inspired left vertical navigation rail (single `All Apps` / `Favorites` mode toggle, `Settings`, `Online`/`Offline`), bundled **One UI Sans** variable typography, and continuous superellipse **Tizen Squircle** tiles with specular embo rims and full-bleed custom brand artwork for popular TV apps (SmartTube, YouTube, YouTube Music, Netflix, Spotify, Prime Video, Disney+, HBO Max, Vidio, Vision+, iQIYI, Play Store, Play Games, Settings, and Browser — see [APP_ARTWORK.md](app/APP_ARTWORK.md)).
 - **Fire TV**: Amazon Fire OS–inspired dark cinema aesthetic featuring obsidian radial and vertical legibility scrims, a unified smoked-glass top command capsule (single `All apps` / `Favorites` mode toggle, Settings, and live Wi-Fi status), crisp condensed display typography, and **Fire TV Tiles** — 16:9 full-bleed brand cinema banners with high-contrast white focus borders, obsidian inner separators, and brand-matched ambient focus halos.
 
 | Glassmorphism Theme | Tizen TV OS Theme |
@@ -101,9 +102,18 @@ Configure the Home screen layout in real time using the live 16:9 miniature TV p
 
 ---
 
-### 6. Two-Pane Guided Settings, Clock & Network Controls
+### 6. Home Screen Channels (TvProvider & Watch Next)
 
-- **Editorial Two-Pane TV UI**: Left pane displays the live focused setting detail card and usage hint; right pane lists all 7 configuration actions with D-pad focus animations.
+- **Scrollable Below-Dock Content Rows**: Across all three themes (**Glassmorphism**, **Tizen TV OS**, and **Fire TV**), scroll down below the app dock to browse Android TV `TvProvider` rows published by apps like **SmartTube**, YouTube, Plex, Kodi, and **Watch Next**, featuring aspect-aware thumbnails, watch-progress bars, and direct `intent_uri` launch.
+- **No-Root Permission & Controls**: Configure channels in **Settings → Home Channels** with runtime `READ_TV_LISTINGS` permission requests (or `adb shell pm grant com.rofiq.launcherly android.permission.READ_TV_LISTINGS` without root), a master **Show Channels on Home** toggle, **Refresh Channels**, and per-channel **Visible / Hidden** toggles.
+
+![Home Channels Settings](docs/screenshots/home-channels-settings.png)
+
+---
+
+### 7. Two-Pane Guided Settings, Clock, Account & Network Controls
+
+- **Editorial Two-Pane TV UI**: Left pane displays the live focused setting detail card and usage hint; right pane lists all 9 configuration actions (including **Home Channels** and **Account** sign-out showing your signed-in Google email) with D-pad focus animations.
 - **Clock & Date Customization**:
   - **5 Clock Formats**: `12-hour` (`hh:mm a`), `12-hour with seconds` (`hh:mm:ss a`), `24-hour` (`HH:mm`), `24-hour with seconds` (`HH:mm:ss`), `12-hour compact` (`h:mm a`).
   - **2 Date Formats**: `Full` (`EEEE, MMM dd yyyy`), `Numeric` (`dd/MM/yyyy`).
@@ -115,10 +125,10 @@ Configure the Home screen layout in real time using the live 16:9 miniature TV p
 
 ---
 
-### 7. Access-Code Sign-In
+### 8. Google Sign-In (Firebase Authentication)
 
-- D-pad-friendly sign-in screen checked at startup (`CheckLoginPage` → `LoginPage`) and stored locally in `SharedPreferences`.
-- Default development access code configured in `AuthViewModel`: `KURA1234`.
+- Split-hero sign-in screen checked at startup (`CheckLoginPage` → `LoginPage`) using **Firebase Authentication** backed by **AndroidX Credential Manager** and **Google Identity Services (`GetSignInWithGoogleOption`)**.
+- Signed-in TV accounts persist via `FirebaseAuth`, and users can view their email or sign out anytime under **Settings → Account**.
 
 ![Sign In Screen](docs/screenshots/login.png)
 
@@ -133,7 +143,7 @@ On many Android TV and Google TV devices, the stock launcher (`com.google.androi
 ### Prerequisites
 
 1. **Install Launcherly** on your Android TV / Google TV device (via `./gradlew installDebug` or `adb install app-release.apk`).
-2. **Open Launcherly once** from Apps and complete sign-in (`KURA1234`), plus set up your Favorite Apps so your Home screen is ready immediately.
+2. **Open Launcherly once** from Apps and complete Google Sign-In, plus set up your Favorite Apps so your Home screen is ready immediately.
 3. **Enable Developer Options & USB / Wireless Debugging** on the TV:
    - Open **Settings → System → About**.
    - Scroll to **Android TV OS build** and press **OK / Select 7 times** until *"You are now a developer!"* appears.
@@ -222,6 +232,7 @@ adb uninstall com.rofiq.launcherly
 | **Architecture & DI** | MVVM (`ViewModel` + `StateFlow`) with Dagger Hilt (`2.57.1`) and Navigation Compose (`2.9.3`) |
 | **Video Playback** | AndroidX Media3 ExoPlayer & UI (`1.8.0`) |
 | **Image Loading & Color** | Glide (`4.16.0`) + Glide Compose (`1.0.0-beta09`), AndroidX `Palette` (`1.0.0`) |
+| **Authentication** | Firebase Authentication (`firebase-bom 34.10.0`), AndroidX Credentials (`1.6.0`), Google ID (`1.1.1`) |
 | **Persistence** | `SharedPreferences` + Gson (`2.13.2` / `converter-gson 3.0.0`) |
 
 ### Navigation Flow
@@ -233,7 +244,8 @@ check_login ──(unauthenticated)──▶ login
      ▼
    home ◀──▶ guided_settings ──▶ background_settings ──▶ local_file_picker
                     ├──▶ favorite_apps_settings
-                    └──▶ home_widget_settings
+                    ├──▶ home_widget_settings
+                    └──▶ tv_channels_settings
 ```
 
 For deeper documentation, see:
@@ -259,12 +271,18 @@ For deeper documentation, see:
    cd Launcherly
    ```
 
-2. Build and install the debug APK on a connected Android TV device or emulator:
+2. Configure Firebase for your own build (if not already present):
+   - Create or link a Firebase project in the [Firebase Console](https://console.firebase.google.com/).
+   - Enable **Google** under **Authentication → Sign-in method**.
+   - Register the Android app (`com.rofiq.launcherly`) with your debug/release **SHA-1** (and **SHA-256**) fingerprints.
+   - Download `google-services.json` and place it at `app/google-services.json`.
+
+3. Build and install the debug APK on a connected Android TV device or emulator:
    ```bash
    ./gradlew installDebug
    ```
 
-3. Other useful Gradle tasks:
+4. Other useful Gradle tasks:
    ```bash
    ./gradlew assembleDebug       # Build debug APK
    ./gradlew testDebugUnitTest   # Run unit tests

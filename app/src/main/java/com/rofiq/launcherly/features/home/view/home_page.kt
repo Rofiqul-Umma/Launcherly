@@ -9,6 +9,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -17,6 +18,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -36,6 +39,8 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -74,6 +79,8 @@ import com.rofiq.launcherly.features.fetch_date_time.view_model.FetchDateTimeVie
 import com.rofiq.launcherly.features.home.view.component.FireTvHomeOverlay
 import com.rofiq.launcherly.features.home.view.component.ListApps
 import com.rofiq.launcherly.features.home.view.component.TizenHomeOverlay
+import com.rofiq.launcherly.features.home.view.component.TvChannelsHintPill
+import com.rofiq.launcherly.features.home.view.component.tvChannelItems
 import com.rofiq.launcherly.features.home.view_model.HomeEmptyFetchAppsState
 import com.rofiq.launcherly.features.home.view_model.HomeErrorFetchAppsState
 import com.rofiq.launcherly.features.home.view_model.HomeViewModel
@@ -84,6 +91,8 @@ import com.rofiq.launcherly.features.home_layout.model.HomeWidgetSettings
 import com.rofiq.launcherly.features.home_layout.model.LauncherThemeStyle
 import com.rofiq.launcherly.features.home_layout.model.MenuRowPosition
 import com.rofiq.launcherly.features.home_layout.view_model.HomeWidgetSettingsViewModel
+import com.rofiq.launcherly.features.tv_channels.view_model.TvChannelsViewModel
+import kotlinx.coroutines.launch
 
 private fun Modifier.neutralGlassSurface(shape: Shape): Modifier = this
     .clip(shape)
@@ -118,18 +127,27 @@ fun HomePage(
     clockSettingsVM: ClockSettingsViewModel = hiltViewModel(),
     backgroundVM: BackgroundSettingsViewModel = hiltViewModel(),
     homeWidgetSettingsVM: HomeWidgetSettingsViewModel = hiltViewModel(),
+    tvChannelsVM: TvChannelsViewModel = hiltViewModel(),
 ) {
     val homeState by homeVM.homeState.collectAsState()
     val showAllApps by homeVM.showAllApps.collectAsState()
     val checkInternetState by checkInternetVM.checkInternetState.collectAsState()
     val widgetSettings by homeWidgetSettingsVM.settings.collectAsState()
+    val channelsUiState by tvChannelsVM.uiState.collectAsState()
+    val visibleChannels = channelsUiState.visibleChannels
+
+    val channelsListState = rememberLazyListState()
+    val dockFocusRequester = remember { FocusRequester() }
+    val coroutineScope = rememberCoroutineScope()
+    var isChannelFocused by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         homeVM.refreshApps()
+        tvChannelsVM.refreshChannels()
     }
 
     val lifecycleOwner = LocalLifecycleOwner.current
-    DisposableEffect(lifecycleOwner, homeVM) {
+    DisposableEffect(lifecycleOwner, homeVM, tvChannelsVM) {
         var hasPaused = false
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
@@ -138,6 +156,7 @@ fun HomePage(
                     if (hasPaused) {
                         hasPaused = false
                         homeVM.refreshApps()
+                        tvChannelsVM.refreshChannels()
                     }
                 }
                 else -> {}
@@ -150,7 +169,15 @@ fun HomePage(
     }
 
     BackHandler(enabled = true) {
-        if (showAllApps) {
+        if (isChannelFocused ||
+            channelsListState.firstVisibleItemIndex > 0 ||
+            channelsListState.firstVisibleItemScrollOffset > 0
+        ) {
+            coroutineScope.launch {
+                channelsListState.animateScrollToItem(0)
+                runCatching { dockFocusRequester.requestFocus() }
+            }
+        } else if (showAllApps) {
             homeVM.setShowAllApps(false)
         }
         // Otherwise consume Back so the home launcher does not exit.
@@ -301,7 +328,12 @@ fun HomePage(
                                 widgetSettings = widgetSettings,
                                 horizontalAlignment = hAlign
                             )
-                        }
+                        },
+                        visibleChannels = visibleChannels,
+                        channelsListState = channelsListState,
+                        dockFocusRequester = dockFocusRequester,
+                        onOpenProgram = { program -> tvChannelsVM.openProgram(program) },
+                        onChannelFocusChanged = { isChannelFocused = it }
                     )
                 }
 
@@ -330,188 +362,235 @@ fun HomePage(
                                 widgetSettings = widgetSettings,
                                 horizontalAlignment = hAlign
                             )
-                        }
+                        },
+                        visibleChannels = visibleChannels,
+                        channelsListState = channelsListState,
+                        dockFocusRequester = dockFocusRequester,
+                        onOpenProgram = { program -> tvChannelsVM.openProgram(program) },
+                        onChannelFocusChanged = { isChannelFocused = it }
                     )
                 }
 
                 LauncherThemeStyle.GLASSMORPHISM -> {
-                val horizontalSafeInset = 48.dp
-                Column(
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(top = 28.dp, bottom = 24.dp)
-                ) {
-                    Box(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = horizontalSafeInset)
-                            .testTag("home_top_bar")
-                    ) {
-                        when (widgetSettings.clockPosition) {
-                            ClockWidgetPosition.TOP_LEFT -> {
-                                Box(modifier = Modifier.align(Alignment.CenterStart)) {
-                                    ClockAndDateSection(
-                                        dateTimeVM = dateTimeVM,
-                                        clockSettingsVM = clockSettingsVM,
-                                        widgetSettings = widgetSettings,
-                                        horizontalAlignment = clockHorizontalAlignment
+                    val horizontalSafeInset = 48.dp
+                    val heroContent: @Composable (Modifier) -> Unit = { heroModifier ->
+                        GlassmorphismHeroContent(
+                            homeVM = homeVM,
+                            dateTimeVM = dateTimeVM,
+                            clockSettingsVM = clockSettingsVM,
+                            widgetSettings = widgetSettings,
+                            clockHorizontalAlignment = clockHorizontalAlignment,
+                            menuCentered = menuCentered,
+                            isTopBarFocused = isTopBarFocused,
+                            horizontalSafeInset = horizontalSafeInset,
+                            channelCount = visibleChannels.size,
+                            dockFocusRequester = dockFocusRequester,
+                            actionCapsule = actionCapsule,
+                            modifier = heroModifier
+                        )
+                    }
+
+                    if (visibleChannels.isEmpty()) {
+                        heroContent(Modifier.fillMaxSize())
+                    } else {
+                        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                            val viewportHeight = maxHeight
+                            LazyColumn(
+                                state = channelsListState,
+                                modifier = Modifier.fillMaxSize()
+                            ) {
+                                item(key = "glassmorphism_hero") {
+                                    heroContent(
+                                        Modifier
+                                            .fillMaxWidth()
+                                            .height(viewportHeight)
                                     )
                                 }
-                                Box(modifier = Modifier.align(Alignment.CenterEnd)) {
-                                    actionCapsule()
-                                }
-                            }
-
-                            ClockWidgetPosition.TOP_CENTER -> {
-                                Box(modifier = Modifier.align(Alignment.Center)) {
-                                    ClockAndDateSection(
-                                        dateTimeVM = dateTimeVM,
-                                        clockSettingsVM = clockSettingsVM,
-                                        widgetSettings = widgetSettings,
-                                        horizontalAlignment = clockHorizontalAlignment
-                                    )
-                                }
-                                Box(modifier = Modifier.align(Alignment.CenterEnd)) {
-                                    actionCapsule()
-                                }
-                            }
-
-                            ClockWidgetPosition.TOP_RIGHT -> {
-                                Box(modifier = Modifier.align(Alignment.CenterStart)) {
-                                    actionCapsule()
-                                }
-                                Box(modifier = Modifier.align(Alignment.CenterEnd)) {
-                                    ClockAndDateSection(
-                                        dateTimeVM = dateTimeVM,
-                                        clockSettingsVM = clockSettingsVM,
-                                        widgetSettings = widgetSettings,
-                                        horizontalAlignment = clockHorizontalAlignment
-                                    )
-                                }
-                            }
-
-                            ClockWidgetPosition.CENTER -> {
-                                Box(modifier = Modifier.align(Alignment.CenterEnd)) {
-                                    actionCapsule()
-                                }
+                                tvChannelItems(
+                                    visibleChannels = visibleChannels,
+                                    launcherTheme = LauncherThemeStyle.GLASSMORPHISM,
+                                    startPadding = horizontalSafeInset,
+                                    endPadding = horizontalSafeInset,
+                                    onProgramClick = { program -> tvChannelsVM.openProgram(program) },
+                                    onCardFocusChanged = { isChannelFocused = it }
+                                )
                             }
                         }
                     }
+                }
+            }
+        }
+    }
+}
 
-                    Box(
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxWidth()
-                    ) {
-                        if (widgetSettings.clockPosition == ClockWidgetPosition.CENTER) {
-                            when (widgetSettings.menuRowPosition) {
-                                MenuRowPosition.CENTER_BAND -> {
-                                    Column(
-                                        modifier = Modifier
-                                            .align(Alignment.Center)
-                                            .fillMaxWidth(),
-                                        horizontalAlignment = Alignment.CenterHorizontally,
-                                        verticalArrangement = Arrangement.spacedBy(24.dp)
-                                    ) {
-                                        Box(
-                                            modifier = Modifier.padding(horizontal = horizontalSafeInset)
-                                        ) {
-                                            ClockAndDateSection(
-                                                dateTimeVM = dateTimeVM,
-                                                clockSettingsVM = clockSettingsVM,
-                                                widgetSettings = widgetSettings,
-                                                horizontalAlignment = Alignment.CenterHorizontally
-                                            )
-                                        }
-                                        ListApps(
-                                            homeVM = homeVM,
-                                            allowInitialFocus = !isTopBarFocused,
-                                            menuRowStyle = widgetSettings.menuRowStyle,
-                                            centered = true,
-                                            startContentPadding = horizontalSafeInset,
-                                            endContentPadding = horizontalSafeInset
-                                        )
-                                    }
-                                }
+@Composable
+private fun GlassmorphismHeroContent(
+    homeVM: HomeViewModel,
+    dateTimeVM: FetchDateTimeViewModel,
+    clockSettingsVM: ClockSettingsViewModel,
+    widgetSettings: HomeWidgetSettings,
+    clockHorizontalAlignment: Alignment.Horizontal,
+    menuCentered: Boolean,
+    isTopBarFocused: Boolean,
+    horizontalSafeInset: androidx.compose.ui.unit.Dp,
+    channelCount: Int,
+    dockFocusRequester: FocusRequester,
+    actionCapsule: @Composable () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    Box(modifier = modifier) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(top = 28.dp, bottom = 24.dp)
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = horizontalSafeInset)
+                    .testTag("home_top_bar")
+            ) {
+                when (widgetSettings.clockPosition) {
+                    ClockWidgetPosition.TOP_LEFT -> {
+                        Box(modifier = Modifier.align(Alignment.CenterStart)) {
+                            ClockAndDateSection(
+                                dateTimeVM = dateTimeVM,
+                                clockSettingsVM = clockSettingsVM,
+                                widgetSettings = widgetSettings,
+                                horizontalAlignment = clockHorizontalAlignment
+                            )
+                        }
+                        Box(modifier = Modifier.align(Alignment.CenterEnd)) {
+                            actionCapsule()
+                        }
+                    }
 
-                                MenuRowPosition.TOP_BELOW_BAR -> {
-                                    Box(
-                                        modifier = Modifier
-                                            .align(Alignment.TopStart)
-                                            .fillMaxWidth()
-                                            .padding(top = 12.dp)
-                                    ) {
-                                        ListApps(
-                                            homeVM = homeVM,
-                                            allowInitialFocus = !isTopBarFocused,
-                                            menuRowStyle = widgetSettings.menuRowStyle,
-                                            centered = false,
-                                            startContentPadding = horizontalSafeInset,
-                                            endContentPadding = horizontalSafeInset
-                                        )
-                                    }
-                                    Box(
-                                        modifier = Modifier
-                                            .align(Alignment.BottomCenter)
-                                            .padding(horizontal = horizontalSafeInset)
-                                            .padding(bottom = 36.dp)
-                                    ) {
-                                        ClockAndDateSection(
-                                            dateTimeVM = dateTimeVM,
-                                            clockSettingsVM = clockSettingsVM,
-                                            widgetSettings = widgetSettings,
-                                            horizontalAlignment = Alignment.CenterHorizontally
-                                        )
-                                    }
-                                }
+                    ClockWidgetPosition.TOP_CENTER -> {
+                        Box(modifier = Modifier.align(Alignment.Center)) {
+                            ClockAndDateSection(
+                                dateTimeVM = dateTimeVM,
+                                clockSettingsVM = clockSettingsVM,
+                                widgetSettings = widgetSettings,
+                                horizontalAlignment = clockHorizontalAlignment
+                            )
+                        }
+                        Box(modifier = Modifier.align(Alignment.CenterEnd)) {
+                            actionCapsule()
+                        }
+                    }
 
-                                MenuRowPosition.BOTTOM_LEFT, MenuRowPosition.BOTTOM_CENTER -> {
-                                    Box(
-                                        modifier = Modifier
-                                            .align(Alignment.Center)
-                                            .padding(horizontal = horizontalSafeInset)
-                                            .padding(bottom = 84.dp)
-                                    ) {
-                                        ClockAndDateSection(
-                                            dateTimeVM = dateTimeVM,
-                                            clockSettingsVM = clockSettingsVM,
-                                            widgetSettings = widgetSettings,
-                                            horizontalAlignment = Alignment.CenterHorizontally
-                                        )
-                                    }
-                                    Box(
-                                        modifier = Modifier
-                                            .align(
-                                                if (menuCentered) Alignment.BottomCenter else Alignment.BottomStart
-                                            )
-                                            .fillMaxWidth()
-                                    ) {
-                                        ListApps(
-                                            homeVM = homeVM,
-                                            allowInitialFocus = !isTopBarFocused,
-                                            menuRowStyle = widgetSettings.menuRowStyle,
-                                            centered = menuCentered,
-                                            startContentPadding = horizontalSafeInset,
-                                            endContentPadding = horizontalSafeInset
-                                        )
-                                    }
+                    ClockWidgetPosition.TOP_RIGHT -> {
+                        Box(modifier = Modifier.align(Alignment.CenterStart)) {
+                            actionCapsule()
+                        }
+                        Box(modifier = Modifier.align(Alignment.CenterEnd)) {
+                            ClockAndDateSection(
+                                dateTimeVM = dateTimeVM,
+                                clockSettingsVM = clockSettingsVM,
+                                widgetSettings = widgetSettings,
+                                horizontalAlignment = clockHorizontalAlignment
+                            )
+                        }
+                    }
+
+                    ClockWidgetPosition.CENTER -> {
+                        Box(modifier = Modifier.align(Alignment.CenterEnd)) {
+                            actionCapsule()
+                        }
+                    }
+                }
+            }
+
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth()
+            ) {
+                if (widgetSettings.clockPosition == ClockWidgetPosition.CENTER) {
+                    when (widgetSettings.menuRowPosition) {
+                        MenuRowPosition.CENTER_BAND -> {
+                            Column(
+                                modifier = Modifier
+                                    .align(Alignment.Center)
+                                    .fillMaxWidth(),
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(24.dp)
+                            ) {
+                                Box(
+                                    modifier = Modifier.padding(horizontal = horizontalSafeInset)
+                                ) {
+                                    ClockAndDateSection(
+                                        dateTimeVM = dateTimeVM,
+                                        clockSettingsVM = clockSettingsVM,
+                                        widgetSettings = widgetSettings,
+                                        horizontalAlignment = Alignment.CenterHorizontally
+                                    )
                                 }
+                                ListApps(
+                                    homeVM = homeVM,
+                                    allowInitialFocus = !isTopBarFocused,
+                                    menuRowStyle = widgetSettings.menuRowStyle,
+                                    centered = true,
+                                    startContentPadding = horizontalSafeInset,
+                                    endContentPadding = horizontalSafeInset,
+                                    firstItemFocusRequester = dockFocusRequester
+                                )
                             }
-                        } else {
-                            val rowAlignment = when (widgetSettings.menuRowPosition) {
-                                MenuRowPosition.BOTTOM_LEFT -> Alignment.BottomStart
-                                MenuRowPosition.BOTTOM_CENTER -> Alignment.BottomCenter
-                                MenuRowPosition.CENTER_BAND -> Alignment.Center
-                                MenuRowPosition.TOP_BELOW_BAR -> Alignment.TopStart
-                            }
-                            val extraTopPadding =
-                                if (widgetSettings.menuRowPosition == MenuRowPosition.TOP_BELOW_BAR) 12.dp else 0.dp
+                        }
+
+                        MenuRowPosition.TOP_BELOW_BAR -> {
                             Box(
                                 modifier = Modifier
-                                    .align(rowAlignment)
+                                    .align(Alignment.TopStart)
                                     .fillMaxWidth()
-                                    .padding(top = extraTopPadding)
+                                    .padding(top = 12.dp)
+                            ) {
+                                ListApps(
+                                    homeVM = homeVM,
+                                    allowInitialFocus = !isTopBarFocused,
+                                    menuRowStyle = widgetSettings.menuRowStyle,
+                                    centered = false,
+                                    startContentPadding = horizontalSafeInset,
+                                    endContentPadding = horizontalSafeInset,
+                                    firstItemFocusRequester = dockFocusRequester
+                                )
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.BottomCenter)
+                                    .padding(horizontal = horizontalSafeInset)
+                                    .padding(bottom = 36.dp)
+                            ) {
+                                ClockAndDateSection(
+                                    dateTimeVM = dateTimeVM,
+                                    clockSettingsVM = clockSettingsVM,
+                                    widgetSettings = widgetSettings,
+                                    horizontalAlignment = Alignment.CenterHorizontally
+                                )
+                            }
+                        }
+
+                        MenuRowPosition.BOTTOM_LEFT, MenuRowPosition.BOTTOM_CENTER -> {
+                            Box(
+                                modifier = Modifier
+                                    .align(Alignment.Center)
+                                    .padding(horizontal = horizontalSafeInset)
+                                    .padding(bottom = 84.dp)
+                            ) {
+                                ClockAndDateSection(
+                                    dateTimeVM = dateTimeVM,
+                                    clockSettingsVM = clockSettingsVM,
+                                    widgetSettings = widgetSettings,
+                                    horizontalAlignment = Alignment.CenterHorizontally
+                                )
+                            }
+                            Box(
+                                modifier = Modifier
+                                    .align(
+                                        if (menuCentered) Alignment.BottomCenter else Alignment.BottomStart
+                                    )
+                                    .fillMaxWidth()
                             ) {
                                 ListApps(
                                     homeVM = homeVM,
@@ -519,15 +598,48 @@ fun HomePage(
                                     menuRowStyle = widgetSettings.menuRowStyle,
                                     centered = menuCentered,
                                     startContentPadding = horizontalSafeInset,
-                                    endContentPadding = horizontalSafeInset
+                                    endContentPadding = horizontalSafeInset,
+                                    firstItemFocusRequester = dockFocusRequester
                                 )
                             }
                         }
                     }
-                }
+                } else {
+                    val rowAlignment = when (widgetSettings.menuRowPosition) {
+                        MenuRowPosition.BOTTOM_LEFT -> Alignment.BottomStart
+                        MenuRowPosition.BOTTOM_CENTER -> Alignment.BottomCenter
+                        MenuRowPosition.CENTER_BAND -> Alignment.Center
+                        MenuRowPosition.TOP_BELOW_BAR -> Alignment.TopStart
+                    }
+                    val extraTopPadding =
+                        if (widgetSettings.menuRowPosition == MenuRowPosition.TOP_BELOW_BAR) 12.dp else 0.dp
+                    Box(
+                        modifier = Modifier
+                            .align(rowAlignment)
+                            .fillMaxWidth()
+                            .padding(top = extraTopPadding)
+                    ) {
+                        ListApps(
+                            homeVM = homeVM,
+                            allowInitialFocus = !isTopBarFocused,
+                            menuRowStyle = widgetSettings.menuRowStyle,
+                            centered = menuCentered,
+                            startContentPadding = horizontalSafeInset,
+                            endContentPadding = horizontalSafeInset,
+                            firstItemFocusRequester = dockFocusRequester
+                        )
+                    }
                 }
             }
         }
+
+        TvChannelsHintPill(
+            channelCount = channelCount,
+            launcherTheme = LauncherThemeStyle.GLASSMORPHISM,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = 8.dp)
+        )
     }
 }
 

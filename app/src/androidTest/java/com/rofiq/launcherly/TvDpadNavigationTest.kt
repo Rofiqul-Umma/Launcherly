@@ -501,6 +501,12 @@ class TvDpadNavigationTest {
                 launcherIntent = null
             ),
             AppInfoModel(
+                name = "SmartTube",
+                packageName = "org.smarttube.stable",
+                icon = null,
+                launcherIntent = null
+            ),
+            AppInfoModel(
                 name = "Settings",
                 packageName = "com.android.tv.settings",
                 icon = null,
@@ -527,6 +533,7 @@ class TvDpadNavigationTest {
         }
         composeRule.onNodeWithTag("tizen_custom_art_youtube_music", useUnmergedTree = true).assertIsDisplayed()
         composeRule.onNodeWithTag("tizen_custom_art_iqiyi", useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onNodeWithTag("tizen_custom_art_smarttube", useUnmergedTree = true).assertIsDisplayed()
         composeRule.onNodeWithTag("tizen_custom_art_settings", useUnmergedTree = true).assertIsDisplayed()
 
         repeat(2) {
@@ -537,11 +544,18 @@ class TvDpadNavigationTest {
         composeRule.waitForIdle()
         assertEquals("com.iqiyi.i18n.tv", launchedPkg)
 
+        composeRule.onRoot().performKeyInput { pressKey(Key.DirectionRight) }
+        composeRule.waitForIdle()
+        composeRule.onRoot().performKeyInput { pressKey(Key.DirectionCenter) }
+        composeRule.waitForIdle()
+        assertEquals("org.smarttube.stable", launchedPkg)
+
         activeStyle = MenuRowStyle.FIRE_TV_BANNER
         composeRule.waitForIdle()
         composeRule.onNodeWithTag("fire_tv_custom_art_youtube", useUnmergedTree = true).assertIsDisplayed()
         composeRule.onNodeWithTag("fire_tv_custom_art_youtube_music", useUnmergedTree = true).assertIsDisplayed()
         composeRule.onNodeWithTag("fire_tv_custom_art_iqiyi", useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onNodeWithTag("fire_tv_custom_art_smarttube", useUnmergedTree = true).assertIsDisplayed()
         composeRule.onNodeWithTag("fire_tv_custom_art_settings", useUnmergedTree = true).assertIsDisplayed()
 
         MenuRowStyle.entries
@@ -551,6 +565,7 @@ class TvDpadNavigationTest {
                 composeRule.onNodeWithTag("menu_app_art_youtube", useUnmergedTree = true).assertIsDisplayed()
                 composeRule.onNodeWithTag("menu_app_art_youtube_music", useUnmergedTree = true).assertIsDisplayed()
                 composeRule.onNodeWithTag("menu_app_art_iqiyi", useUnmergedTree = true).assertIsDisplayed()
+                composeRule.onNodeWithTag("menu_app_art_smarttube", useUnmergedTree = true).assertIsDisplayed()
             }
     }
 

@@ -1,0 +1,13 @@
+{
+  "auth": {
+    "providers": {
+      "googleSignIn": {
+        "oAuthBrandDisplayName": "Launcherly",
+        "supportEmail": "rofiqulumma@gmail.com",
+        "authorizedRedirectUris": [
+          "https://launcherly-tv.firebaseapp.com/__/auth/handler"
+        ]
+      }
+    }
+  }
+}

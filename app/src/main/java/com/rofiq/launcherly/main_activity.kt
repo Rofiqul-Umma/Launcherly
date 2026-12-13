@@ -41,6 +41,8 @@ import com.rofiq.launcherly.features.home.view_model.HomeViewModel
 import com.rofiq.launcherly.features.home_layout.view.HomeWidgetSettingsPage
 import com.rofiq.launcherly.features.home_layout.view_model.HomeWidgetSettingsViewModel
 import com.rofiq.launcherly.features.time_change_receiver.receiver.TimeChangeReceiver
+import com.rofiq.launcherly.features.tv_channels.view.TvChannelsSettingsPage
+import com.rofiq.launcherly.features.tv_channels.view_model.TvChannelsViewModel
 import dagger.hilt.android.AndroidEntryPoint
 
 @AndroidEntryPoint
@@ -52,6 +54,7 @@ class MainActivity : ComponentActivity() {
     private val clockSettingsVM: ClockSettingsViewModel by viewModels()
     private val checkInternetVM: CheckInternetViewModel by viewModels()
     private val homeWidgetSettingsVM: HomeWidgetSettingsViewModel by viewModels()
+    private val tvChannelsVM: TvChannelsViewModel by viewModels()
 
     private var appReceiver: AppChangeReceiver? = null
     private var timeReceiver: TimeChangeReceiver? = null
@@ -98,13 +101,15 @@ class MainActivity : ComponentActivity() {
                                     checkInternetVM = checkInternetVM,
                                     clockSettingsVM = clockSettingsVM,
                                     backgroundVM = backgroundVM,
-                                    homeWidgetSettingsVM = homeWidgetSettingsVM
+                                    homeWidgetSettingsVM = homeWidgetSettingsVM,
+                                    tvChannelsVM = tvChannelsVM
                                 )
                             }
                             composable("guided_settings") {
                                 GuidedSettingsStep(
                                     clockSettingsVM = clockSettingsVM,
                                     homeWidgetSettingsVM = homeWidgetSettingsVM,
+                                    tvChannelsVM = tvChannelsVM,
                                     navController = navController
                                 )
                             }
@@ -129,6 +134,12 @@ class MainActivity : ComponentActivity() {
                                 HomeWidgetSettingsPage(
                                     homeWidgetSettingsVM = homeWidgetSettingsVM,
                                     navController = navController
+                                )
+                            }
+                            composable("tv_channels_settings") {
+                                TvChannelsSettingsPage(
+                                    navController = navController,
+                                    tvChannelsVM = tvChannelsVM
                                 )
                             }
                         }

@@ -8,6 +8,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
@@ -16,6 +17,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Apps
@@ -49,7 +53,10 @@ import com.rofiq.launcherly.common.input.onTvConfirm
 import com.rofiq.launcherly.features.home.view_model.HomeViewModel
 import com.rofiq.launcherly.features.home_layout.model.ClockWidgetPosition
 import com.rofiq.launcherly.features.home_layout.model.HomeWidgetSettings
+import com.rofiq.launcherly.features.home_layout.model.LauncherThemeStyle
 import com.rofiq.launcherly.features.home_layout.model.MenuRowPosition
+import com.rofiq.launcherly.features.tv_channels.model.TvChannelProgram
+import com.rofiq.launcherly.features.tv_channels.model.TvChannelRow
 
 internal val FireTvObsidian = Color(0xFF080B10)
 internal val FireTvSmokedGlass = Color(0xFF121722)
@@ -67,16 +74,13 @@ fun FireTvHomeOverlay(
     onOpenSettings: () -> Unit,
     onOpenNetwork: () -> Unit,
     clockWidget: @Composable (Alignment.Horizontal) -> Unit,
+    visibleChannels: List<TvChannelRow> = emptyList(),
+    channelsListState: LazyListState = rememberLazyListState(),
+    dockFocusRequester: FocusRequester? = null,
+    onOpenProgram: (TvChannelProgram) -> Unit = {},
+    onChannelFocusChanged: (Boolean) -> Unit = {},
 ) {
     val horizontalSafeInset = 48.dp
-    val clockHorizontalAlignment = when (widgetSettings.clockPosition) {
-        ClockWidgetPosition.TOP_LEFT -> Alignment.Start
-        ClockWidgetPosition.TOP_CENTER, ClockWidgetPosition.CENTER -> Alignment.CenterHorizontally
-        ClockWidgetPosition.TOP_RIGHT -> Alignment.End
-    }
-    val menuCentered = widgetSettings.menuRowPosition == MenuRowPosition.BOTTOM_CENTER ||
-        widgetSettings.menuRowPosition == MenuRowPosition.CENTER_BAND
-
     val commandBar: @Composable () -> Unit = {
         FireTvCommandBar(
             showAllApps = showAllApps,
@@ -89,14 +93,17 @@ fun FireTvHomeOverlay(
         )
     }
 
-    val shelfRow: @Composable () -> Unit = {
-        ListApps(
+    val heroContent: @Composable (Modifier) -> Unit = { heroModifier ->
+        FireTvHeroContent(
             homeVM = homeVM,
-            allowInitialFocus = !isBarFocused,
-            menuRowStyle = widgetSettings.menuRowStyle,
-            centered = menuCentered,
-            startContentPadding = horizontalSafeInset,
-            endContentPadding = horizontalSafeInset
+            widgetSettings = widgetSettings,
+            isBarFocused = isBarFocused,
+            horizontalSafeInset = horizontalSafeInset,
+            channelCount = visibleChannels.size,
+            dockFocusRequester = dockFocusRequester,
+            commandBar = commandBar,
+            clockWidget = clockWidget,
+            modifier = heroModifier
         )
     }
 
@@ -132,6 +139,69 @@ fun FireTvHomeOverlay(
                 )
         )
 
+        if (visibleChannels.isEmpty()) {
+            heroContent(Modifier.fillMaxSize())
+        } else {
+            BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+                val viewportHeight = maxHeight
+                LazyColumn(
+                    state = channelsListState,
+                    modifier = Modifier.fillMaxSize()
+                ) {
+                    item(key = "fire_tv_hero") {
+                        heroContent(
+                            Modifier
+                                .fillMaxWidth()
+                                .height(viewportHeight)
+                        )
+                    }
+                    tvChannelItems(
+                        visibleChannels = visibleChannels,
+                        launcherTheme = LauncherThemeStyle.FIRE_TV,
+                        startPadding = horizontalSafeInset,
+                        endPadding = horizontalSafeInset,
+                        onProgramClick = onOpenProgram,
+                        onCardFocusChanged = onChannelFocusChanged
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun FireTvHeroContent(
+    homeVM: HomeViewModel,
+    widgetSettings: HomeWidgetSettings,
+    isBarFocused: Boolean,
+    horizontalSafeInset: androidx.compose.ui.unit.Dp,
+    channelCount: Int,
+    dockFocusRequester: FocusRequester?,
+    commandBar: @Composable () -> Unit,
+    clockWidget: @Composable (Alignment.Horizontal) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val clockHorizontalAlignment = when (widgetSettings.clockPosition) {
+        ClockWidgetPosition.TOP_LEFT -> Alignment.Start
+        ClockWidgetPosition.TOP_CENTER, ClockWidgetPosition.CENTER -> Alignment.CenterHorizontally
+        ClockWidgetPosition.TOP_RIGHT -> Alignment.End
+    }
+    val menuCentered = widgetSettings.menuRowPosition == MenuRowPosition.BOTTOM_CENTER ||
+        widgetSettings.menuRowPosition == MenuRowPosition.CENTER_BAND
+
+    val shelfRow: @Composable () -> Unit = {
+        ListApps(
+            homeVM = homeVM,
+            allowInitialFocus = !isBarFocused,
+            menuRowStyle = widgetSettings.menuRowStyle,
+            centered = menuCentered,
+            startContentPadding = horizontalSafeInset,
+            endContentPadding = horizontalSafeInset,
+            firstItemFocusRequester = dockFocusRequester
+        )
+    }
+
+    Box(modifier = modifier) {
         Column(
             modifier = Modifier
                 .fillMaxSize()
@@ -260,6 +330,14 @@ fun FireTvHomeOverlay(
                 }
             }
         }
+
+        TvChannelsHintPill(
+            channelCount = channelCount,
+            launcherTheme = LauncherThemeStyle.FIRE_TV,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = 8.dp)
+        )
     }
 }
 

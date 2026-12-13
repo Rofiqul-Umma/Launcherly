@@ -63,6 +63,7 @@ object TizenSquircleShape : Shape {
 enum class TizenBrandPreset(@get:DrawableRes val markRes: Int? = null) {
     YOUTUBE(R.drawable.menu_app_youtube),
     YOUTUBE_MUSIC(R.drawable.menu_app_youtube_music),
+    SMARTTUBE(R.drawable.menu_app_smarttube),
     NETFLIX(R.drawable.menu_app_netflix),
     SPOTIFY(R.drawable.menu_app_spotify),
     PRIME_VIDEO(R.drawable.menu_app_prime_video),
@@ -88,6 +89,11 @@ fun resolveTizenBrandPreset(packageName: String, appName: String): TizenBrandPre
 
         pkg == "com.google.android.youtube.tv" || pkg == "com.google.android.youtube" || name == "youtube" ->
             TizenBrandPreset.YOUTUBE
+
+        pkg == "org.smarttube.stable" || pkg == "org.smarttube.beta" || pkg == "app.smarttube.fdroid" ||
+            pkg == "com.teamsmart.videomanager.tv" || pkg == "com.liskovsoft.smarttubetv.beta" ||
+            name == "smarttube" || name == "smarttube beta" || name == "smarttubenext" ->
+            TizenBrandPreset.SMARTTUBE
 
         pkg == "com.netflix.ninja" || pkg == "com.netflix.mediaclient" || name == "netflix" ->
             TizenBrandPreset.NETFLIX
@@ -133,6 +139,7 @@ fun resolveTizenBrandPreset(packageName: String, appName: String): TizenBrandPre
 fun TizenBrandPreset.ambientGlowColor(): Color = when (this) {
     TizenBrandPreset.YOUTUBE -> Color(0xFFFF3B5C)
     TizenBrandPreset.YOUTUBE_MUSIC -> Color(0xFFFF4D79)
+    TizenBrandPreset.SMARTTUBE -> Color(0xFF22B8CC)
     TizenBrandPreset.NETFLIX -> Color(0xFFE50914)
     TizenBrandPreset.SPOTIFY -> Color(0xFF1ED760)
     TizenBrandPreset.PRIME_VIDEO -> Color(0xFF00A8E1)
@@ -150,6 +157,7 @@ fun TizenBrandPreset.ambientGlowColor(): Color = when (this) {
 private fun TizenBrandPreset.bannerGradientColors(): List<Color> = when (this) {
     TizenBrandPreset.YOUTUBE -> listOf(Color(0xFF561224), Color(0xFF1D080F))
     TizenBrandPreset.YOUTUBE_MUSIC -> listOf(Color(0xFF54253E), Color(0xFF1C0C18))
+    TizenBrandPreset.SMARTTUBE -> listOf(Color(0xFF194356), Color(0xFF0A1725))
     TizenBrandPreset.NETFLIX -> listOf(Color(0xFF2E1E24), Color(0xFF0E0C10))
     TizenBrandPreset.SPOTIFY -> listOf(Color(0xFF104931), Color(0xFF071E14))
     TizenBrandPreset.PRIME_VIDEO -> listOf(Color(0xFF173A66), Color(0xFF091426))

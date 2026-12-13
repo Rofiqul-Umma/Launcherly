@@ -25,8 +25,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.LiveTv
 import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Tune
@@ -68,10 +70,13 @@ import com.rofiq.launcherly.common.color.TVColors
 import com.rofiq.launcherly.common.input.onTvConfirm
 import com.rofiq.launcherly.common.input.requestFocusSafely
 import com.rofiq.launcherly.common.text_style.TVTypography
+import com.rofiq.launcherly.features.auth.view_model.AuthAuthenticated
+import com.rofiq.launcherly.features.auth.view_model.AuthViewModel
 import com.rofiq.launcherly.features.clock_settings.view_model.ClockSettingsViewModel
 import com.rofiq.launcherly.features.device_manager.view_model.DeviceManagerViewModel
 import com.rofiq.launcherly.features.home_layout.model.LauncherThemeStyle
 import com.rofiq.launcherly.features.home_layout.view_model.HomeWidgetSettingsViewModel
+import com.rofiq.launcherly.features.tv_channels.view_model.TvChannelsViewModel
 import java.text.SimpleDateFormat
 import java.util.Locale
 
@@ -87,10 +92,28 @@ fun GuidedSettingsStep(
     deviceManagerVM: DeviceManagerViewModel = hiltViewModel(),
     clockSettingsVM: ClockSettingsViewModel = hiltViewModel(),
     homeWidgetSettingsVM: HomeWidgetSettingsViewModel = hiltViewModel(),
+    tvChannelsVM: TvChannelsViewModel = hiltViewModel(),
+    authVM: AuthViewModel = hiltViewModel(),
     navController: NavController
 ) {
     val clockSettings by clockSettingsVM.settings.collectAsState()
     val widgetSettings by homeWidgetSettingsVM.settings.collectAsState()
+    val channelsState by tvChannelsVM.uiState.collectAsState()
+    val authState by authVM.authState.collectAsState()
+
+    LaunchedEffect(Unit) {
+        authVM.checkLogin()
+    }
+
+    val accountEmail = (authState as? AuthAuthenticated)?.user?.email
+        ?: "Signed in with Google"
+
+    val channelsDescription = when {
+        !channelsState.hasPermission -> "Permission required · Show SmartTube & TV app rows"
+        !channelsState.settings.showChannelsOnHome -> "Off · Hidden from Home screen"
+        channelsState.allChannels.isEmpty() -> "No active channels found yet"
+        else -> "${channelsState.visibleChannels.size} of ${channelsState.allChannels.size} channels active"
+    }
 
     val settingsItems = listOf(
         SettingsItem(
@@ -118,6 +141,12 @@ fun GuidedSettingsStep(
             action = { navController.navigate("home_widget_settings") }
         ),
         SettingsItem(
+            title = "Home Channels",
+            description = channelsDescription,
+            icon = Icons.Default.LiveTv,
+            action = { navController.navigate("tv_channels_settings") }
+        ),
+        SettingsItem(
             title = "Clock Format",
             description = "${clockSettings.clockStyle.label} · ${
                 formatExample(clockSettings.clockStyle.pattern)
@@ -138,6 +167,17 @@ fun GuidedSettingsStep(
             description = if (clockSettings.hideDateTime) "Off" else "On",
             icon = if (clockSettings.hideDateTime) Icons.Default.VisibilityOff else Icons.Default.Visibility,
             action = { clockSettingsVM.toggleHideDateTime() }
+        ),
+        SettingsItem(
+            title = "Account",
+            description = accountEmail,
+            icon = Icons.Default.AccountCircle,
+            action = {
+                authVM.signOut()
+                navController.navigate("login") {
+                    popUpTo(0) { inclusive = true }
+                }
+            }
         )
     )
 
@@ -173,8 +213,10 @@ fun TwoPaneSettingsContent(
         "Background Settings" -> "Pick a curated image, video wallpaper, or local media file for your Home screen."
         "Favorite Apps" -> "Choose which installed apps appear directly on your Home dock."
         "Home Widgets & Layout" -> "Pick glassmorphism styles and screen positions for your clock, date, and app menu row."
+        "Home Channels" -> "Manage Android TV content rows from SmartTube, YouTube, Plex, Kodi, and Watch Next below your app dock."
         "Clock Format" -> "Press OK to cycle through 12-hour, 24-hour, and seconds formats."
         "Date Format" -> "Press OK to switch between full weekday and numeric date formats."
+        "Account" -> "Signed in with your Google account. Press OK to sign out."
         else -> "Press OK to show or hide the clock and date overlay on Home."
     }
 

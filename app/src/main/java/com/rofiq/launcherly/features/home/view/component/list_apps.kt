@@ -195,6 +195,7 @@ fun ListApps(
     allowLeftExit: Boolean = false,
     startContentPadding: Dp = 14.dp,
     endContentPadding: Dp = 14.dp,
+    firstItemFocusRequester: FocusRequester? = null,
 ) {
     val homeState by homeVM.homeState.collectAsState()
     val launchAppState by launchAppVM.launchAppState.collectAsState()
@@ -216,6 +217,7 @@ fun ListApps(
         allowLeftExit = allowLeftExit,
         startContentPadding = startContentPadding,
         endContentPadding = endContentPadding,
+        firstItemFocusRequester = firstItemFocusRequester,
         onLaunchApp = { packageName -> launchAppVM.launchApp(packageName) }
     )
 }
@@ -230,9 +232,12 @@ fun ListAppsContent(
     allowLeftExit: Boolean = false,
     startContentPadding: Dp = 14.dp,
     endContentPadding: Dp = 14.dp,
+    firstItemFocusRequester: FocusRequester? = null,
     onLaunchApp: (String) -> Unit,
 ) {
-    val firstAppFocusRequester = remember { FocusRequester() }
+    val firstAppFocusRequester = remember(firstItemFocusRequester) {
+        firstItemFocusRequester ?: FocusRequester()
+    }
     var hasFocusedList by remember { mutableStateOf(false) }
     var isFirstItemFocused by remember { mutableStateOf(false) }
 

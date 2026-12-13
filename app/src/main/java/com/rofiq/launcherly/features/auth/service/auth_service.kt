@@ -1,41 +1,38 @@
 package com.rofiq.launcherly.features.auth.service
 
-import com.rofiq.launcherly.core.shared_prefs_helper.SharedPrefsHelper
-import com.rofiq.launcherly.features.auth.model.UserModel
-import com.rofiq.launcherly.features.auth.model.toJson
-import kotlinx.coroutines.CoroutineDispatcher
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.FirebaseUser
+import com.google.firebase.auth.GoogleAuthProvider
+import com.rofiq.launcherly.features.auth.model.AuthUser
+import kotlinx.coroutines.tasks.await
 import javax.inject.Inject
 
-class AuthService @Inject constructor(
-    val sharedPrefs: SharedPrefsHelper,
-    private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
-) {
+class FirebaseAuthService @Inject constructor(
+    private val auth: FirebaseAuth,
+) : AuthGateway {
 
-    suspend fun signIn(user: UserModel): Result<Unit> {
-        return withContext(ioDispatcher) {
-            try {
-                sharedPrefs.saveString("user_data", user.toJson())
-                Result.success(Unit)
-            } catch (e: Exception) {
-                Result.failure(e)
-            }
+    override fun currentUser(): AuthUser? = auth.currentUser?.toAuthUser()
+
+    override suspend fun signInWithGoogleIdToken(idToken: String): Result<AuthUser> {
+        return try {
+            val credential = GoogleAuthProvider.getCredential(idToken, null)
+            val result = auth.signInWithCredential(credential).await()
+            val user = result.user?.toAuthUser()
+                ?: return Result.failure(IllegalStateException("Firebase sign-in returned no user"))
+            Result.success(user)
+        } catch (e: Exception) {
+            Result.failure(e)
         }
     }
 
-    suspend fun checkLogin(): Result<Unit> {
-        return withContext(ioDispatcher) {
-            try {
-                val data = sharedPrefs.getString("user_data")
-                if (data.isEmpty()) {
-                    Result.failure(Exception("User not found"))
-                } else {
-                    Result.success(Unit)
-                }
-            } catch (e: Exception) {
-                Result.failure(e)
-            }
-        }
+    override fun signOut() {
+        auth.signOut()
     }
+
+    private fun FirebaseUser.toAuthUser(): AuthUser = AuthUser(
+        uid = uid,
+        displayName = displayName,
+        email = email,
+        photoUrl = photoUrl?.toString(),
+    )
 }

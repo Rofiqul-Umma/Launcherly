@@ -18,6 +18,15 @@ class TizenAppArtworkTest {
             TizenBrandPreset.YOUTUBE_MUSIC,
             resolveTizenBrandPreset("com.google.android.youtube.tvmusic", "YouTube Music")
         )
+        listOf(
+            "org.smarttube.stable",
+            "org.smarttube.beta",
+            "app.smarttube.fdroid",
+            "com.teamsmart.videomanager.tv",
+            "com.liskovsoft.smarttubetv.beta"
+        ).forEach { packageName ->
+            assertEquals(TizenBrandPreset.SMARTTUBE, resolveTizenBrandPreset(packageName, ""))
+        }
         assertEquals(
             TizenBrandPreset.NETFLIX,
             resolveTizenBrandPreset("com.netflix.ninja", "Netflix")

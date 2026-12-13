@@ -1,9 +1,7 @@
 package com.rofiq.launcherly
 
-import android.content.ContextWrapper
-import android.content.SharedPreferences
-import com.rofiq.launcherly.core.shared_prefs_helper.SharedPrefsHelper
-import com.rofiq.launcherly.features.auth.service.AuthService
+import com.rofiq.launcherly.features.auth.model.AuthUser
+import com.rofiq.launcherly.features.auth.service.AuthGateway
 import com.rofiq.launcherly.features.auth.view_model.AuthAuthenticated
 import com.rofiq.launcherly.features.auth.view_model.AuthInitial
 import com.rofiq.launcherly.features.auth.view_model.AuthUnauthenticated
@@ -18,6 +16,7 @@ import kotlinx.coroutines.test.setMain
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -26,17 +25,14 @@ import org.junit.Test
 class AuthViewModelTest {
 
     private val testDispatcher = StandardTestDispatcher()
+    private lateinit var fakeGateway: FakeAuthGateway
     private lateinit var viewModel: AuthViewModel
 
     @Before
     fun setUp() {
         Dispatchers.setMain(testDispatcher)
-        val fakeContext = object : ContextWrapper(null) {
-            private val prefs = InMemorySharedPreferences()
-            override fun getSharedPreferences(name: String?, mode: Int): SharedPreferences = prefs
-        }
-        val prefsHelper = SharedPrefsHelper(fakeContext)
-        viewModel = AuthViewModel(AuthService(prefsHelper, testDispatcher))
+        fakeGateway = FakeAuthGateway()
+        viewModel = AuthViewModel(fakeGateway)
     }
 
     @After
@@ -51,114 +47,106 @@ class AuthViewModelTest {
     }
 
     @Test
-    fun `signIn with empty or whitespace code emits empty code error`() = runTest(testDispatcher) {
-        viewModel.signIn("   ")
-        advanceUntilIdle()
+    fun `checkLogin emits unauthenticated when no user is signed in`() = runTest(testDispatcher) {
+        fakeGateway.storedUser = null
+        viewModel.checkLogin()
         val state = viewModel.authState.value
         assertTrue(state is AuthUnauthenticated)
-        assertEquals("Access code cannot be empty", (state as AuthUnauthenticated).message)
+        assertEquals(AuthViewModel.INITIAL_SIGN_IN_PROMPT, (state as AuthUnauthenticated).message)
     }
 
     @Test
-    fun `signIn with invalid code emits invalid error with unique eventId`() = runTest(testDispatcher) {
-        viewModel.signIn("WRONG")
+    fun `checkLogin emits authenticated when user exists`() = runTest(testDispatcher) {
+        val user = AuthUser(
+            uid = "uid-1",
+            displayName = "Rofiq",
+            email = "rofiqulumma@gmail.com",
+            photoUrl = null
+        )
+        fakeGateway.storedUser = user
+        viewModel.checkLogin()
+        assertEquals(AuthAuthenticated(user), viewModel.authState.value)
+    }
+
+    @Test
+    fun `signInWithGoogleIdToken with blank token emits error without calling gateway`() = runTest(testDispatcher) {
+        viewModel.signInWithGoogleIdToken("   ")
+        advanceUntilIdle()
+        val state = viewModel.authState.value
+        assertTrue(state is AuthUnauthenticated)
+        assertEquals("Google ID token cannot be empty", (state as AuthUnauthenticated).message)
+        assertEquals(0, fakeGateway.signInCalls)
+    }
+
+    @Test
+    fun `signInWithGoogleIdToken success emits authenticated user`() = runTest(testDispatcher) {
+        val user = AuthUser(
+            uid = "uid-2",
+            displayName = "TV User",
+            email = "rofiqulumma@gmail.com",
+            photoUrl = "https://example.com/avatar.png"
+        )
+        fakeGateway.nextSignInResult = Result.success(user)
+
+        viewModel.signInWithGoogleIdToken("valid-token")
+        advanceUntilIdle()
+
+        assertEquals(1, fakeGateway.signInCalls)
+        assertEquals(AuthAuthenticated(user), viewModel.authState.value)
+    }
+
+    @Test
+    fun `gateway failure twice emits unauthenticated with distinct eventIds`() = runTest(testDispatcher) {
+        fakeGateway.nextSignInResult = Result.failure(IllegalStateException("Network error"))
+
+        viewModel.signInWithGoogleIdToken("token-1")
         advanceUntilIdle()
         val first = viewModel.authState.value as AuthUnauthenticated
-        assertEquals("Invalid Access code", first.message)
+        assertEquals("Network error", first.message)
 
-        viewModel.signIn("WRONG")
+        viewModel.signInWithGoogleIdToken("token-2")
         advanceUntilIdle()
         val second = viewModel.authState.value as AuthUnauthenticated
-        assertEquals("Invalid Access code", second.message)
+        assertEquals("Network error", second.message)
         assertNotEquals(first.eventId, second.eventId)
     }
 
     @Test
-    fun `signIn with valid code authenticates and checkLogin succeeds`() = runTest(testDispatcher) {
-        viewModel.signIn(" KURA1234 ")
-        advanceUntilIdle()
-        assertEquals(AuthAuthenticated, viewModel.authState.value)
+    fun `onGoogleSignInError emits error message`() = runTest(testDispatcher) {
+        viewModel.onGoogleSignInError("Sign-in cancelled")
+        val state = viewModel.authState.value as AuthUnauthenticated
+        assertEquals("Sign-in cancelled", state.message)
+    }
 
-        viewModel.checkLogin()
-        advanceUntilIdle()
-        assertEquals(AuthAuthenticated, viewModel.authState.value)
+    @Test
+    fun `signOut clears user and emits unauthenticated`() = runTest(testDispatcher) {
+        val user = AuthUser("uid-3", "TV", "tv@example.com", null)
+        fakeGateway.storedUser = user
+
+        viewModel.signOut()
+
+        assertNull(fakeGateway.currentUser())
+        val state = viewModel.authState.value as AuthUnauthenticated
+        assertEquals("Signed out", state.message)
     }
 }
 
-private class InMemorySharedPreferences : SharedPreferences {
-    private val map = mutableMapOf<String, Any?>()
+private class FakeAuthGateway : AuthGateway {
+    var storedUser: AuthUser? = null
+    var nextSignInResult: Result<AuthUser> = Result.failure(IllegalStateException("Not configured"))
+    var signInCalls: Int = 0
 
-    override fun getAll(): MutableMap<String, *> = map.toMutableMap()
-    override fun getString(key: String?, defValue: String?): String? =
-        (map[key] as? String) ?: defValue
+    override fun currentUser(): AuthUser? = storedUser
 
-    @Suppress("UNCHECKED_CAST")
-    override fun getStringSet(key: String?, defValues: MutableSet<String>?): MutableSet<String>? =
-        (map[key] as? MutableSet<String>) ?: defValues
-
-    override fun getInt(key: String?, defValue: Int): Int = (map[key] as? Int) ?: defValue
-    override fun getLong(key: String?, defValue: Long): Long = (map[key] as? Long) ?: defValue
-    override fun getFloat(key: String?, defValue: Float): Float = (map[key] as? Float) ?: defValue
-    override fun getBoolean(key: String?, defValue: Boolean): Boolean =
-        (map[key] as? Boolean) ?: defValue
-
-    override fun contains(key: String?): Boolean = map.containsKey(key)
-
-    override fun edit(): SharedPreferences.Editor = object : SharedPreferences.Editor {
-        private val pending = mutableMapOf<String, Any?>()
-        private var clearAll = false
-
-        override fun putString(key: String?, value: String?): SharedPreferences.Editor = apply {
-            if (key != null) pending[key] = value
+    override suspend fun signInWithGoogleIdToken(idToken: String): Result<AuthUser> {
+        signInCalls++
+        if (nextSignInResult.isSuccess) {
+            storedUser = nextSignInResult.getOrNull()
         }
-
-        override fun putStringSet(
-            key: String?,
-            values: MutableSet<String>?
-        ): SharedPreferences.Editor = apply {
-            if (key != null) pending[key] = values
-        }
-
-        override fun putInt(key: String?, value: Int): SharedPreferences.Editor = apply {
-            if (key != null) pending[key] = value
-        }
-
-        override fun putLong(key: String?, value: Long): SharedPreferences.Editor = apply {
-            if (key != null) pending[key] = value
-        }
-
-        override fun putFloat(key: String?, value: Float): SharedPreferences.Editor = apply {
-            if (key != null) pending[key] = value
-        }
-
-        override fun putBoolean(key: String?, value: Boolean): SharedPreferences.Editor = apply {
-            if (key != null) pending[key] = value
-        }
-
-        override fun remove(key: String?): SharedPreferences.Editor = apply {
-            if (key != null) pending[key] = null
-        }
-
-        override fun clear(): SharedPreferences.Editor = apply { clearAll = true }
-
-        override fun commit(): Boolean {
-            apply()
-            return true
-        }
-
-        override fun apply() {
-            if (clearAll) map.clear()
-            for ((k, v) in pending) {
-                if (v == null) map.remove(k) else map[k] = v
-            }
-        }
+        return nextSignInResult
     }
 
-    override fun registerOnSharedPreferenceChangeListener(
-        listener: SharedPreferences.OnSharedPreferenceChangeListener?
-    ) {}
-
-    override fun unregisterOnSharedPreferenceChangeListener(
-        listener: SharedPreferences.OnSharedPreferenceChangeListener?
-    ) {}
+    override fun signOut() {
+        storedUser = null
+    }
 }

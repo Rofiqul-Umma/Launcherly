@@ -8,6 +8,7 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -18,6 +19,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -59,7 +63,10 @@ import com.rofiq.launcherly.common.input.onTvConfirm
 import com.rofiq.launcherly.features.home.view_model.HomeViewModel
 import com.rofiq.launcherly.features.home_layout.model.ClockWidgetPosition
 import com.rofiq.launcherly.features.home_layout.model.HomeWidgetSettings
+import com.rofiq.launcherly.features.home_layout.model.LauncherThemeStyle
 import com.rofiq.launcherly.features.home_layout.model.MenuRowPosition
+import com.rofiq.launcherly.features.tv_channels.model.TvChannelProgram
+import com.rofiq.launcherly.features.tv_channels.model.TvChannelRow
 
 @Composable
 fun TizenHomeOverlay(
@@ -74,17 +81,28 @@ fun TizenHomeOverlay(
     onOpenSettings: () -> Unit,
     onOpenNetwork: () -> Unit,
     clockWidget: @Composable (Alignment.Horizontal) -> Unit,
+    visibleChannels: List<TvChannelRow> = emptyList(),
+    channelsListState: LazyListState = rememberLazyListState(),
+    dockFocusRequester: FocusRequester? = null,
+    onOpenProgram: (TvChannelProgram) -> Unit = {},
+    onChannelFocusChanged: (Boolean) -> Unit = {},
 ) {
-    val clockHorizontalAlignment = when (widgetSettings.clockPosition) {
-        ClockWidgetPosition.TOP_LEFT -> Alignment.Start
-        ClockWidgetPosition.TOP_CENTER, ClockWidgetPosition.CENTER -> Alignment.CenterHorizontally
-        ClockWidgetPosition.TOP_RIGHT -> Alignment.End
-    }
-    val menuCentered = widgetSettings.menuRowPosition == MenuRowPosition.BOTTOM_CENTER ||
-        widgetSettings.menuRowPosition == MenuRowPosition.CENTER_BAND
-
     val tizenStartInset = 36.dp
     val tizenEndInset = 48.dp
+
+    val heroContent: @Composable (Modifier) -> Unit = { heroModifier ->
+        TizenHeroContent(
+            homeVM = homeVM,
+            widgetSettings = widgetSettings,
+            isRailFocused = isRailFocused,
+            startInset = tizenStartInset,
+            endInset = tizenEndInset,
+            channelCount = visibleChannels.size,
+            dockFocusRequester = dockFocusRequester,
+            clockWidget = clockWidget,
+            modifier = heroModifier
+        )
+    }
 
     Row(modifier = Modifier.fillMaxSize()) {
         TizenNavigationRail(
@@ -97,10 +115,68 @@ fun TizenHomeOverlay(
             onOpenNetwork = onOpenNetwork
         )
 
+        if (visibleChannels.isEmpty()) {
+            heroContent(
+                Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+            )
+        } else {
+            BoxWithConstraints(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+            ) {
+                val viewportHeight = maxHeight
+                LazyColumn(
+                    state = channelsListState,
+                    modifier = Modifier.fillMaxSize()
+                ) {
+                    item(key = "tizen_hero") {
+                        heroContent(
+                            Modifier
+                                .fillMaxWidth()
+                                .height(viewportHeight)
+                        )
+                    }
+                    tvChannelItems(
+                        visibleChannels = visibleChannels,
+                        launcherTheme = LauncherThemeStyle.TIZEN_OS,
+                        startPadding = tizenStartInset,
+                        endPadding = tizenEndInset,
+                        onProgramClick = onOpenProgram,
+                        onCardFocusChanged = onChannelFocusChanged
+                    )
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun TizenHeroContent(
+    homeVM: HomeViewModel,
+    widgetSettings: HomeWidgetSettings,
+    isRailFocused: Boolean,
+    startInset: Dp,
+    endInset: Dp,
+    channelCount: Int,
+    dockFocusRequester: FocusRequester?,
+    clockWidget: @Composable (Alignment.Horizontal) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val clockHorizontalAlignment = when (widgetSettings.clockPosition) {
+        ClockWidgetPosition.TOP_LEFT -> Alignment.Start
+        ClockWidgetPosition.TOP_CENTER, ClockWidgetPosition.CENTER -> Alignment.CenterHorizontally
+        ClockWidgetPosition.TOP_RIGHT -> Alignment.End
+    }
+    val menuCentered = widgetSettings.menuRowPosition == MenuRowPosition.BOTTOM_CENTER ||
+        widgetSettings.menuRowPosition == MenuRowPosition.CENTER_BAND
+
+    Box(modifier = modifier) {
         Column(
             modifier = Modifier
-                .weight(1f)
-                .fillMaxHeight()
+                .fillMaxSize()
                 .padding(top = 28.dp, bottom = 22.dp)
         ) {
             if (widgetSettings.clockPosition != ClockWidgetPosition.CENTER) {
@@ -113,7 +189,7 @@ fun TizenHomeOverlay(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(start = tizenStartInset, end = tizenEndInset)
+                        .padding(start = startInset, end = endInset)
                 ) {
                     Box(modifier = Modifier.align(topAlign)) {
                         clockWidget(clockHorizontalAlignment)
@@ -132,8 +208,9 @@ fun TizenHomeOverlay(
                         widgetSettings = widgetSettings,
                         isRailFocused = isRailFocused,
                         centered = menuCentered,
-                        startInset = tizenStartInset,
-                        endInset = tizenEndInset
+                        startInset = startInset,
+                        endInset = endInset,
+                        dockFocusRequester = dockFocusRequester
                     )
                 }
 
@@ -148,7 +225,7 @@ fun TizenHomeOverlay(
                                 verticalArrangement = Arrangement.spacedBy(22.dp)
                             ) {
                                 Box(
-                                    modifier = Modifier.padding(start = tizenStartInset, end = tizenEndInset)
+                                    modifier = Modifier.padding(start = startInset, end = endInset)
                                 ) {
                                     clockWidget(Alignment.CenterHorizontally)
                                 }
@@ -168,7 +245,7 @@ fun TizenHomeOverlay(
                             Box(
                                 modifier = Modifier
                                     .align(Alignment.BottomCenter)
-                                    .padding(start = tizenStartInset, end = tizenEndInset, bottom = 36.dp)
+                                    .padding(start = startInset, end = endInset, bottom = 36.dp)
                             ) {
                                 clockWidget(Alignment.CenterHorizontally)
                             }
@@ -178,7 +255,7 @@ fun TizenHomeOverlay(
                             Box(
                                 modifier = Modifier
                                     .align(Alignment.Center)
-                                    .padding(start = tizenStartInset, end = tizenEndInset, bottom = 110.dp)
+                                    .padding(start = startInset, end = endInset, bottom = 110.dp)
                             ) {
                                 clockWidget(Alignment.CenterHorizontally)
                             }
@@ -216,6 +293,14 @@ fun TizenHomeOverlay(
                 }
             }
         }
+
+        TvChannelsHintPill(
+            channelCount = channelCount,
+            launcherTheme = LauncherThemeStyle.TIZEN_OS,
+            modifier = Modifier
+                .align(Alignment.BottomCenter)
+                .padding(bottom = 8.dp)
+        )
     }
 }
 
@@ -227,6 +312,7 @@ private fun TizenAppShelfSection(
     centered: Boolean,
     startInset: Dp,
     endInset: Dp,
+    dockFocusRequester: FocusRequester?,
 ) {
     ListApps(
         homeVM = homeVM,
@@ -235,7 +321,8 @@ private fun TizenAppShelfSection(
         centered = centered,
         allowLeftExit = true,
         startContentPadding = startInset,
-        endContentPadding = endInset
+        endContentPadding = endInset,
+        firstItemFocusRequester = dockFocusRequester
     )
 }
 

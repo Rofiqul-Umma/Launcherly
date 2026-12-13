@@ -1,8 +1,12 @@
 package com.rofiq.launcherly.core.di
 
 import android.content.Context
+import com.google.firebase.Firebase
+import com.google.firebase.auth.FirebaseAuth
+import com.google.firebase.auth.auth
 import com.rofiq.launcherly.core.shared_prefs_helper.SharedPrefsHelper
-import com.rofiq.launcherly.features.auth.service.AuthService
+import com.rofiq.launcherly.features.auth.service.AuthGateway
+import com.rofiq.launcherly.features.auth.service.FirebaseAuthService
 import com.rofiq.launcherly.features.background_settings.service.BackgroundSettingsService
 import com.rofiq.launcherly.features.check_internet.service.CheckInternetService
 import com.rofiq.launcherly.features.clock_settings.service.ClockSettingsService
@@ -13,6 +17,7 @@ import com.rofiq.launcherly.features.generate_video_thumbnails.service.GenerateV
 import com.rofiq.launcherly.features.home.service.HomeService
 import com.rofiq.launcherly.features.home_layout.service.HomeWidgetSettingsService
 import com.rofiq.launcherly.features.launch_app.service.LaunchAppService
+import com.rofiq.launcherly.features.tv_channels.service.TvChannelsService
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -62,8 +67,12 @@ object AppModule {
 
     @Provides
     @Singleton
-    fun provideAuthService(sharedPrefs: SharedPrefsHelper): AuthService {
-        return AuthService(sharedPrefs)
+    fun provideFirebaseAuth(): FirebaseAuth = Firebase.auth
+
+    @Provides
+    @Singleton
+    fun provideAuthGateway(auth: FirebaseAuth): AuthGateway {
+        return FirebaseAuthService(auth)
     }
 
     @Provides
@@ -94,5 +103,14 @@ object AppModule {
     @Singleton
     fun provideFavoriteAppsService(@ApplicationContext context: Context): FavoriteAppsService {
         return FavoriteAppsService(context)
+    }
+
+    @Provides
+    @Singleton
+    fun provideTvChannelsService(
+        @ApplicationContext context: Context,
+        sharedPrefs: SharedPrefsHelper,
+    ): TvChannelsService {
+        return TvChannelsService(context, sharedPrefs)
     }
 }

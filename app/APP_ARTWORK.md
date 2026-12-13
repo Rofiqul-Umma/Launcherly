@@ -1,6 +1,6 @@
 # Menu row artwork
 
-The [WebP resources](src/main/res/drawable-nodpi) use the `menu_app_` prefix. Glass Tiles, Rounded Cards, Floating Dock, and Minimal Icons fit the transparent marks inside their existing surfaces. Tizen Squircle places the same marks over app-specific gradients and a shared texture, then clips them with the launcher’s squircle shape.
+The [WebP resources](src/main/res/drawable-nodpi) use the `menu_app_` prefix. Glass Tiles, Rounded Cards, Floating Dock, and Minimal Icons fit the transparent marks inside their existing surfaces. Tizen Squircle and Fire TV Tiles place the marks over app-specific gradients and a shared texture.
 
 ## Brand mark sources
 
@@ -8,6 +8,7 @@ The [WebP resources](src/main/res/drawable-nodpi) use the `menu_app_` prefix. Gl
 | --- | --- |
 | `menu_app_youtube` | [YouTube full-color icon](https://commons.wikimedia.org/wiki/File:YouTube_full-color_icon_(2024).svg) |
 | `menu_app_youtube_music` | [YouTube Music icon](https://commons.wikimedia.org/wiki/File:YouTube_Music_icon_2024.svg) |
+| `menu_app_smarttube` | [SmartTube project icon](https://github.com/yuliskov/SmartTube/blob/124e7a90cb46ca4d1c00db560d5a7381156d292e/images/app_icon.png), trimmed and exported as WebP under the [MIT License](src/main/assets/licenses/smarttube.txt) |
 | `menu_app_netflix` | [Netflix N symbol](https://commons.wikimedia.org/wiki/File:Netflix_2016_N_logo.svg) |
 | `menu_app_spotify` | [Spotify symbol](https://commons.wikimedia.org/wiki/File:2024_Spotify_logo_without_text.svg) |
 | `menu_app_prime_video` | [Prime Video wordmark](https://commons.wikimedia.org/wiki/File:Prime_Video_logo_(2024).svg), rendered in lighter blue |
