@@ -1,48 +1,281 @@
 # Launcherly
 
-Short description: A modern Android TV launcher application with dynamic background support, app management, and custom settings.
+A modern, customizable Android TV & Google TV launcher built with Jetpack Compose, featuring three distinct TV design systems (**Glassmorphism**, **Tizen TV OS**, and **Fire TV**), five customizable clock styles (including **Ambient Bar**), flexible date/dock layouts, dynamic image and looping video wallpapers, and smooth D-pad navigation.
 
-## Badges
-- Build: <!-- Add CI badge URL -->
-- Coverage: <!-- Coverage badge -->
+![Android TV API 28–36](https://img.shields.io/badge/Android%20TV-API%2028--36-3DDC84?logo=android&logoColor=white)
+![Kotlin 2.2.10](https://img.shields.io/badge/Kotlin-2.2.10-7F52FF?logo=kotlin&logoColor=white)
+![Jetpack Compose](https://img.shields.io/badge/Jetpack%20Compose-Material%203-4285F4?logo=jetpackcompose&logoColor=white)
+![Media3 ExoPlayer](https://img.shields.io/badge/Media3-ExoPlayer%201.8-FF6F00)
 
-## Summary
-Launcherly is an Android TV launcher application built with Jetpack Compose for TV. It provides a customizable home screen with dynamic background support (both images and videos), app management features, and various settings to customize the TV experience. The app supports both local and remote background resources including Google Drive links.
+![Launcherly Home Screen (Glassmorphism)](docs/screenshots/home-glassmorphism.png)
 
-## Tech stack
-- Languages: Kotlin
-- Frameworks: Jetpack Compose for TV, AndroidX
-- Architecture: MVVM (Model-View-ViewModel)
-- Key services: Hilt (Dependency Injection), Navigation Compose, Media3 (for video playback), Coil (for image loading)
-- Data: Shared Preferences for local storage
+---
 
-## Getting started
-1. Clone repo
+## Table of Contents
+
+- [Features](#features)
+  - [1. Three Design Systems (Glassmorphism, Tizen TV OS & Fire TV)](#1-three-design-systems-glassmorphism-tizen-tv-os--fire-tv)
+  - [2. Customizable Home Widgets & Layout](#2-customizable-home-widgets--layout)
+  - [3. Dynamic Image & Video Wallpapers](#3-dynamic-image--video-wallpapers)
+  - [4. Local Media Picker](#4-local-media-picker)
+  - [5. App Dock & Favorite Apps Management](#5-app-dock--favorite-apps-management)
+  - [6. Two-Pane Guided Settings, Clock & Network Controls](#6-two-pane-guided-settings-clock--network-controls)
+  - [7. Access-Code Sign-In](#7-access-code-sign-in)
+- [How to Set Launcherly as the Default Launcher on Android TV](#how-to-set-launcherly-as-the-default-launcher-on-android-tv)
+  - [Prerequisites](#prerequisites)
+  - [Method 1: Using ADB (Recommended for Android TV & Google TV)](#method-1-using-adb-recommended-for-android-tv--google-tv)
+  - [Method 2: On-Device System Settings (Devices with Home App Picker)](#method-2-on-device-system-settings-devices-with-home-app-picker)
+  - [Method 3: Without a PC (On-Device Alternatives)](#method-3-without-a-pc-on-device-alternatives)
+  - [How to Restore the Stock Launcher](#how-to-restore-the-stock-launcher)
+- [Tech Stack & Architecture](#tech-stack--architecture)
+- [Getting Started](#getting-started)
+- [Troubleshooting](#troubleshooting)
+
+---
+
+## Features
+
+### 1. Three Design Systems (Glassmorphism, Tizen TV OS & Fire TV)
+
+Switch between three complete visual experiences in **Home Widgets & Layout**:
+
+- **Glassmorphism (Default)**: Neutral frosted-glass top capsule (single `All apps` / `Favorites` mode toggle, Settings, and live Wi-Fi status), Roboto typography, top and bottom legibility scrims, and draw-phase-only focus lift animations tuned for smooth D-pad scrolling.
+- **Tizen TV OS**: Samsung One UI TV–inspired left vertical navigation rail (single `All Apps` / `Favorites` mode toggle, `Settings`, `Online`/`Offline`), bundled **One UI Sans** variable typography, and continuous superellipse **Tizen Squircle** tiles with specular embo rims and full-bleed custom brand artwork for popular TV apps (YouTube, YouTube Music, Netflix, Spotify, Prime Video, Disney+, HBO Max, Vidio, Vision+, iQIYI, Play Store, Play Games, Settings, and Browser — see [APP_ARTWORK.md](app/APP_ARTWORK.md)).
+- **Fire TV**: Amazon Fire OS–inspired dark cinema aesthetic featuring obsidian radial and vertical legibility scrims, a unified smoked-glass top command capsule (single `All apps` / `Favorites` mode toggle, Settings, and live Wi-Fi status), crisp condensed display typography, and **Fire TV Tiles** — 16:9 full-bleed brand cinema banners with high-contrast white focus borders, obsidian inner separators, and brand-matched ambient focus halos.
+
+| Glassmorphism Theme | Tizen TV OS Theme |
+| :---: | :---: |
+| ![Glassmorphism Home](docs/screenshots/home-glassmorphism.png) | ![Tizen TV OS Home](docs/screenshots/home-tizen-os.png) |
+
+![Fire TV Theme with Ambient Bar Clock](docs/screenshots/home-fire-tv.png)
+
+---
+
+### 2. Customizable Home Widgets & Layout
+
+Configure the Home screen layout in real time using the live 16:9 miniature TV preview in **Settings → Home Widgets & Layout**:
+
+- **Design Theme**: `Glassmorphism`, `Tizen TV OS`, `Fire TV`
+- **Clock Style**: `Minimal`, `Glass Card`, `Bold Display`, `Compact Pill`, `Ambient Bar` *(vertical gradient hairline + tabular `tnum` numerals with quiet `AM`/`PM`)*
+- **Date Style**: `Below Clock`, `Glass Chip`, `Inline`, `Hidden`
+- **Clock & Date Position**: `Top Left`, `Top Center`, `Top Right`, `Center Hero`
+- **App Row Style**: `Glass Tiles`, `Rounded Cards`, `Floating Dock`, `Minimal Icons`, `Tizen Squircle`, `Fire TV Tiles`
+- **App Row Position**: `Bottom Start`, `Bottom Center`, `Center`, `Top`
+- **Reset Layout**: One-click restore to default Glassmorphism & positions
+
+| Live Preview & Widget Controls | Example: Center Hero + Floating Dock |
+| :---: | :---: |
+| ![Home Widgets & Layout Settings](docs/screenshots/widget-layout-settings.png) | ![Custom Widgets Home Screen](docs/screenshots/home-custom-widgets.png) |
+
+---
+
+### 3. Dynamic Image & Video Wallpapers
+
+- **Curated Gallery**: Browse built-in curated image and looping video wallpapers in a 3-column TV grid (supporting remote URLs and automatic Google Drive sharing-link conversion via `GoogleDriveUtils`).
+- **Dominant-Color Ambient Glow**: Uses AndroidX `Palette` on downscaled Glide samples to tint the radial focus glow behind each focused wallpaper card.
+- **Media3 ExoPlayer Video Playback**: Plays looping full-bleed background videos with lifecycle-aware pause/resume and a smooth fade-in transition once the first video frame renders, falling back cleanly to the bundled ocean wallpaper if playback fails.
+- **Low-RAM TV Optimization**: `LauncherlyGlideModule` configures `DecodeFormat.PREFER_RGB_565` and scaled memory/bitmap-pool caches for low-memory Android TV boxes.
+
+![Background Settings Grid](docs/screenshots/background-settings.png)
+
+---
+
+### 4. Local Media Picker
+
+- **4-Column `MediaStore` Browser**: Select **Local Background** at the end of **Background Settings** to browse images and videos from both primary shared storage and mounted removable USB/SD volumes (API 29+).
+- **Modern Permission Handling**: Supports `READ_MEDIA_IMAGES`, `READ_MEDIA_VIDEO`, and `READ_MEDIA_VISUAL_USER_SELECTED` on Android 13+/14+ as well as `READ_EXTERNAL_STORAGE` on API 28–32, with D-pad shortcuts to retry or open App Settings.
+- **Offline Reliability**: Copies the chosen local media file into app internal storage (`LocalFileUtils`) so the wallpaper persists even if external media is moved or unmounted.
+
+![Local Media Picker](docs/screenshots/local-file-picker.png)
+
+---
+
+### 5. App Dock & Favorite Apps Management
+
+- **Single-Press Mode Toggle (`Favorites` ↔ `All Apps`)**: Across all three design themes (Glassmorphism top capsule, Tizen TV OS navigation rail, and Fire TV command bar), a single context-aware button displays the alternate mode (`All apps` while viewing Favorites; `Favorites` while viewing All Apps) and switches views on press.
+- **Favorite Apps Manager**: Star or unstar any installed Leanback or standard launcher app in **Settings → Favorite Apps** (persisted locally via `SharedPreferences` + Gson).
+- **Live Package Sync**: `AppChangeReceiver` listens for `ACTION_PACKAGE_ADDED`, `ACTION_PACKAGE_REMOVED`, and `ACTION_PACKAGE_REPLACED` broadcasts to refresh the app list automatically.
+- **Launcher Back-Button Safety**: Pressing Back while viewing **All apps** switches back to **Favorites**; pressing Back on **Favorites** is consumed so the launcher never exits unexpectedly.
+
+![Favorite Apps Settings](docs/screenshots/favorite-apps.png)
+
+---
+
+### 6. Two-Pane Guided Settings, Clock & Network Controls
+
+- **Editorial Two-Pane TV UI**: Left pane displays the live focused setting detail card and usage hint; right pane lists all 7 configuration actions with D-pad focus animations.
+- **Clock & Date Customization**:
+  - **5 Clock Formats**: `12-hour` (`hh:mm a`), `12-hour with seconds` (`hh:mm:ss a`), `24-hour` (`HH:mm`), `24-hour with seconds` (`HH:mm:ss`), `12-hour compact` (`h:mm a`).
+  - **2 Date Formats**: `Full` (`EEEE, MMM dd yyyy`), `Numeric` (`dd/MM/yyyy`).
+  - **Show Clock & Date**: Quick `ON`/`OFF` toggle.
+- **Real-Time System Sync**: `TimeChangeReceiver` updates the clock and date on `ACTION_TIME_TICK`, `ACTION_DATE_CHANGED`, `ACTION_TIME_CHANGED`, and `ACTION_TIMEZONE_CHANGED`.
+- **Network & System Shortcuts**: Live Wi-Fi connectivity indicator opens Android TV Wi-Fi/Network settings directly, and **System Settings** jumps straight to device preferences.
+
+![Two-Pane Guided Settings](docs/screenshots/settings-hub.png)
+
+---
+
+### 7. Access-Code Sign-In
+
+- D-pad-friendly sign-in screen checked at startup (`CheckLoginPage` → `LoginPage`) and stored locally in `SharedPreferences`.
+- Default development access code configured in `AuthViewModel`: `KURA1234`.
+
+![Sign In Screen](docs/screenshots/login.png)
+
+---
+
+## How to Set Launcherly as the Default Launcher on Android TV
+
+`MainActivity` already declares `android.intent.category.HOME` and `android.intent.category.LEANBACK_LAUNCHER` in [`AndroidManifest.xml`](app/src/main/AndroidManifest.xml), so Android TV recognizes Launcherly as a valid Home app.
+
+On many Android TV and Google TV devices, the stock launcher (`com.google.android.apps.tv.launcherx` or `com.google.android.tvlauncher`) intercepts the remote **Home** button until you assign Launcherly as the Home activity and disable the stock launcher for your user.
+
+### Prerequisites
+
+1. **Install Launcherly** on your Android TV / Google TV device (via `./gradlew installDebug` or `adb install app-release.apk`).
+2. **Open Launcherly once** from Apps and complete sign-in (`KURA1234`), plus set up your Favorite Apps so your Home screen is ready immediately.
+3. **Enable Developer Options & USB / Wireless Debugging** on the TV:
+   - Open **Settings → System → About**.
+   - Scroll to **Android TV OS build** and press **OK / Select 7 times** until *"You are now a developer!"* appears.
+   - Go back to **Settings → System → Developer options** and enable **USB debugging** (and **Wireless debugging** if connecting over Wi-Fi/Ethernet).
+
+### Method 1: Using ADB (Recommended for Android TV & Google TV)
+
+1. Connect to your TV from a computer with `adb` installed (skip `adb connect` if plugged in via USB):
+   ```bash
+   adb connect <TV_IP_ADDRESS>:5555
+   adb devices
+   ```
+   Accept the **"Allow USB debugging?"** prompt on your TV screen.
+
+2. Check which launcher package is currently installed and set as `HOME`:
+   ```bash
+   adb shell cmd package resolve-activity --brief -a android.intent.action.MAIN -c android.intent.category.HOME
+   ```
+
+3. Set Launcherly as the default `HOME` activity:
+   ```bash
+   adb shell cmd package set-home-activity com.rofiq.launcherly/.MainActivity
+   ```
+
+4. Disable the stock launcher for the current user (`--user 0` — safe and completely reversible) so pressing the **Home** button on your remote always opens Launcherly:
+
+   - **Google TV** (Chromecast with Google TV, Google TV Streamer, Sony/TCL Google TV, Android TV 12+ emulators):
+     ```bash
+     adb shell pm disable-user --user 0 com.google.android.apps.tv.launcherx
+     ```
+   - **Classic Android TV** (Nvidia Shield, Mi Box, older Android TV 9–11):
+     ```bash
+     adb shell pm disable-user --user 0 com.google.android.tvlauncher
+     ```
+
+5. Press the **Home** button on your TV remote — Launcherly will open as your TV home screen.
+
+> **Tip:** Verify which launcher package exists on your device first with:
+> `adb shell pm list packages | grep launcher`
+
+### Method 2: On-Device System Settings (Devices with Home App Picker)
+
+Some AOSP-based TV boxes and firmware builds expose a built-in default launcher picker:
+
+1. Open Android TV **Settings → Apps → Default apps** (or **See all apps → Default apps**).
+2. Select **Home app**.
+3. Choose **Launcherly**.
+
+*(If **Home app** is hidden or greyed out by your TV manufacturer, use Method 1 or Method 3.)*
+
+### Method 3: Without a PC (On-Device Alternatives)
+
+If you do not have a computer nearby:
+
+- **On-device ADB manager (e.g., ADB TV)**: Install *ADB TV* from Google Play on your TV, enable Wireless Debugging, grant it permission on the TV, disable `com.google.android.apps.tv.launcherx` (Google TV) or `com.google.android.tvlauncher` (Android TV), and press **Home** to select **Launcherly**.
+- **Button Remapper (non-destructive fallback)**: Install a TV remapper such as *tvQuickActions* or *Button Mapper* and remap the **Home** button (or a custom shortcut) to launch **Launcherly** without disabling the stock launcher.
+
+### How to Restore the Stock Launcher
+
+You can revert back to the original Android TV / Google TV launcher at any time:
+
 ```bash
-git clone <repo-url>
-cd Launcherly
-```
-2. Open in Android Studio
-3. Build the project
-```bash
-./gradlew build
-```
-4. Run on Android TV device or emulator (API 28+)
+# Restore Google TV stock launcher
+adb shell pm enable com.google.android.apps.tv.launcherx
 
-## Quick API example
-The app doesn't expose external APIs but uses system APIs to:
-- Fetch installed applications
-- Manage favorite apps
-- Control background media playback
+# OR restore classic Android TV stock launcher
+adb shell pm enable com.google.android.tvlauncher
+```
+
+If needed, clear Launcherly as the default Home activity or uninstall it:
+
+```bash
+adb shell cmd package set-home-activity com.google.android.apps.tv.launcherx/.home.HomeActivity
+# or to uninstall Launcherly:
+adb uninstall com.rofiq.launcherly
+```
+
+---
+
+## Tech Stack & Architecture
+
+| Component | Details |
+| :--- | :--- |
+| **Language & Build** | Kotlin `2.2.10`, AGP `9.2.1`, JDK `17`, `minSdk 28` (Android 9), `compileSdk / targetSdk 36` |
+| **UI Framework** | Jetpack Compose (BOM `2025.08.01`), Material 3 (`1.3.2`), AndroidX TV Foundation (`1.0.0-alpha12`) & TV Material (`1.0.1`) |
+| **Architecture & DI** | MVVM (`ViewModel` + `StateFlow`) with Dagger Hilt (`2.57.1`) and Navigation Compose (`2.9.3`) |
+| **Video Playback** | AndroidX Media3 ExoPlayer & UI (`1.8.0`) |
+| **Image Loading & Color** | Glide (`4.16.0`) + Glide Compose (`1.0.0-beta09`), AndroidX `Palette` (`1.0.0`) |
+| **Persistence** | `SharedPreferences` + Gson (`2.13.2` / `converter-gson 3.0.0`) |
+
+### Navigation Flow
+
+```text
+check_login ──(unauthenticated)──▶ login
+     │
+(authenticated)
+     ▼
+   home ◀──▶ guided_settings ──▶ background_settings ──▶ local_file_picker
+                    ├──▶ favorite_apps_settings
+                    └──▶ home_widget_settings
+```
+
+For deeper documentation, see:
+- [ARCHITECTURE.md](ARCHITECTURE.md) — Layering, DI, and module structure
+- [CORE.md](CORE.md) — Core utilities and helpers
+- [FEATURES.md](FEATURES.md) — Feature breakdown
+- [app/APP_ARTWORK.md](app/APP_ARTWORK.md) — Brand marks and Tizen squircle texture details
+
+---
+
+## Getting Started
+
+### Prerequisites
+
+- Android Studio (latest stable) with **JDK 17** and **Android SDK 36**
+- An Android TV / Google TV device or emulator running **API 28+** (Android 9.0 or higher)
+
+### Build & Run
+
+1. Clone the repository:
+   ```bash
+   git clone https://github.com/Rofiqul-Umma/Launcherly.git
+   cd Launcherly
+   ```
+
+2. Build and install the debug APK on a connected Android TV device or emulator:
+   ```bash
+   ./gradlew installDebug
+   ```
+
+3. Other useful Gradle tasks:
+   ```bash
+   ./gradlew assembleDebug       # Build debug APK
+   ./gradlew testDebugUnitTest   # Run unit tests
+   ./gradlew assembleRelease     # Build minified release APK
+   ```
+
+---
 
 ## Troubleshooting
-- Make sure to run on API 28+ as required by the app
-- Ensure the device supports Android TV (Leanback launcher required)
-- For video backgrounds, ensure proper permissions for external storage access
 
-## Style & tone guidelines
-- Audience: developer-first. Use active voice, imperative instructions for commands.
-- Length: keep top-level sections short (1–6 paragraphs). Use links to other section files for detail.
-- Code: include minimal working examples. For long examples, add a `<!-- TRUNCATED -->` note and link to a gist or file.
-- Headings: use H2 for major sections, H3 for subsections. Use bullet lists for steps.
-- Dates: include ISO format `YYYY-MM-DD` where applicable (e.g., release dates).
+- **App does not appear on TV Home / launcher list**: Verify the device runs Android TV (Leanback) on **API 28+** and follow [How to Set Launcherly as the Default Launcher on Android TV](#how-to-set-launcherly-as-the-default-launcher-on-android-tv).
+- **Pressing the Home button goes back to Google TV**: Google TV's stock launcher (`com.google.android.apps.tv.launcherx`) takes priority over third-party `HOME` activities until disabled with `adb shell pm disable-user --user 0 com.google.android.apps.tv.launcherx`.
+- **Local media files are not listed in `Select Media`**: Ensure storage/media permissions (`READ_MEDIA_IMAGES` / `READ_MEDIA_VIDEO` on Android 13+, or `READ_EXTERNAL_STORAGE` on Android 9–12) are granted via the on-screen **Grant Permission** or **App Settings** buttons.
+- **Video background shows the default ocean image**: Remote Google Drive video URLs require an active internet connection. If playback fails or the device is offline, Launcherly automatically falls back to the bundled ocean wallpaper.

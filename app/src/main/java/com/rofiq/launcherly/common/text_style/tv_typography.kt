@@ -100,23 +100,50 @@ private fun buildMaterialTypography(fontFamily: FontFamily): Typography {
 
 private val RobotoTypographyTokens = buildTvTypographyTokens(RobotoFontFamily)
 private val OneUiSansTypographyTokens = buildTvTypographyTokens(OneUiSansFontFamily)
+private val FireTvTypographyTokens = TvTypographyTokens(
+    headerLarge = TextStyle(
+        fontFamily = RobotoFontFamily,
+        fontSize = 28.sp,
+        fontWeight = FontWeight.SemiBold,
+        letterSpacing = (-0.4).sp,
+    ),
+    bodyLarge = TextStyle(
+        fontFamily = RobotoFontFamily,
+        fontSize = 16.sp,
+        fontWeight = FontWeight.Medium,
+        letterSpacing = 0.1.sp,
+    ),
+    bodyRegular = TextStyle(
+        fontFamily = RobotoFontFamily,
+        fontSize = 14.sp,
+        fontWeight = FontWeight.Normal,
+        letterSpacing = 0.15.sp,
+    ),
+    bodySmall = TextStyle(
+        fontFamily = RobotoFontFamily,
+        fontSize = 12.sp,
+        fontWeight = FontWeight.Medium,
+        letterSpacing = 0.2.sp,
+    ),
+)
 
 private val RobotoMaterialTypography = buildMaterialTypography(RobotoFontFamily)
 private val OneUiSansMaterialTypography = buildMaterialTypography(OneUiSansFontFamily)
 
 fun tvFontFamilyForTheme(themeStyle: LauncherThemeStyle): FontFamily = when (themeStyle) {
     LauncherThemeStyle.TIZEN_OS -> OneUiSansFontFamily
-    LauncherThemeStyle.GLASSMORPHISM -> RobotoFontFamily
+    LauncherThemeStyle.GLASSMORPHISM, LauncherThemeStyle.FIRE_TV -> RobotoFontFamily
 }
 
 fun tvTypographyTokensForTheme(themeStyle: LauncherThemeStyle): TvTypographyTokens = when (themeStyle) {
     LauncherThemeStyle.TIZEN_OS -> OneUiSansTypographyTokens
+    LauncherThemeStyle.FIRE_TV -> FireTvTypographyTokens
     LauncherThemeStyle.GLASSMORPHISM -> RobotoTypographyTokens
 }
 
 fun materialTypographyForTheme(themeStyle: LauncherThemeStyle): Typography = when (themeStyle) {
     LauncherThemeStyle.TIZEN_OS -> OneUiSansMaterialTypography
-    LauncherThemeStyle.GLASSMORPHISM -> RobotoMaterialTypography
+    LauncherThemeStyle.GLASSMORPHISM, LauncherThemeStyle.FIRE_TV -> RobotoMaterialTypography
 }
 
 val LocalTvTypography = staticCompositionLocalOf { RobotoTypographyTokens }

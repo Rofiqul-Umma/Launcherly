@@ -130,68 +130,104 @@ fun resolveTizenBrandPreset(packageName: String, appName: String): TizenBrandPre
     }
 }
 
+fun TizenBrandPreset.ambientGlowColor(): Color = when (this) {
+    TizenBrandPreset.YOUTUBE -> Color(0xFFFF3B5C)
+    TizenBrandPreset.YOUTUBE_MUSIC -> Color(0xFFFF4D79)
+    TizenBrandPreset.NETFLIX -> Color(0xFFE50914)
+    TizenBrandPreset.SPOTIFY -> Color(0xFF1ED760)
+    TizenBrandPreset.PRIME_VIDEO -> Color(0xFF00A8E1)
+    TizenBrandPreset.DISNEY_PLUS -> Color(0xFF22D3EE)
+    TizenBrandPreset.MAX -> Color(0xFFA78BFA)
+    TizenBrandPreset.VIDIO -> Color(0xFFF43F5E)
+    TizenBrandPreset.VISION_PLUS -> Color(0xFF38BDF8)
+    TizenBrandPreset.IQIYI -> Color(0xFF22C55E)
+    TizenBrandPreset.PLAY_STORE -> Color(0xFF60A5FA)
+    TizenBrandPreset.PLAY_GAMES -> Color(0xFF34D399)
+    TizenBrandPreset.SETTINGS -> Color(0xFF94A3B8)
+    TizenBrandPreset.BROWSER -> Color(0xFF818CF8)
+}
+
+private fun TizenBrandPreset.bannerGradientColors(): List<Color> = when (this) {
+    TizenBrandPreset.YOUTUBE -> listOf(Color(0xFF561224), Color(0xFF1D080F))
+    TizenBrandPreset.YOUTUBE_MUSIC -> listOf(Color(0xFF54253E), Color(0xFF1C0C18))
+    TizenBrandPreset.NETFLIX -> listOf(Color(0xFF2E1E24), Color(0xFF0E0C10))
+    TizenBrandPreset.SPOTIFY -> listOf(Color(0xFF104931), Color(0xFF071E14))
+    TizenBrandPreset.PRIME_VIDEO -> listOf(Color(0xFF173A66), Color(0xFF091426))
+    TizenBrandPreset.DISNEY_PLUS -> listOf(Color(0xFF105463), Color(0xFF081A28))
+    TizenBrandPreset.MAX -> listOf(Color(0xFF353242), Color(0xFF12111A))
+    TizenBrandPreset.VIDIO -> listOf(Color(0xFF5C1B37), Color(0xFF240917))
+    TizenBrandPreset.VISION_PLUS -> listOf(Color(0xFF164354), Color(0xFF0B1A26))
+    TizenBrandPreset.IQIYI -> listOf(Color(0xFF174A36), Color(0xFF091E19))
+    TizenBrandPreset.PLAY_STORE -> listOf(Color(0xFFF8FAFC), Color(0xFFE2E8F0))
+    TizenBrandPreset.PLAY_GAMES -> listOf(Color(0xFF00B853), Color(0xFF007A36))
+    TizenBrandPreset.SETTINGS -> listOf(Color(0xFF425874), Color(0xFF1F2B3B))
+    TizenBrandPreset.BROWSER -> listOf(Color(0xFF5B35F5), Color(0xFF381AC7))
+}
+
+@Composable
+fun FireTvCustomBannerArtwork(
+    preset: TizenBrandPreset,
+    modifier: Modifier = Modifier,
+) {
+    val bgColors = preset.bannerGradientColors()
+    val glowHighlight = if (preset == TizenBrandPreset.PLAY_STORE) {
+        Color.White.copy(alpha = 0.65f)
+    } else {
+        preset.ambientGlowColor().copy(alpha = 0.18f)
+    }
+
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = modifier
+            .fillMaxSize()
+            .testTag("fire_tv_custom_art_${preset.name.lowercase()}")
+            .background(
+                Brush.linearGradient(
+                    colors = bgColors,
+                    start = Offset.Zero,
+                    end = Offset(Float.POSITIVE_INFINITY, Float.POSITIVE_INFINITY)
+                )
+            )
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(
+                    Brush.radialGradient(
+                        colors = listOf(glowHighlight, Color.Transparent),
+                        center = Offset(0f, 0f),
+                        radius = 420f
+                    )
+                )
+        )
+        val markRes = preset.markRes
+        if (markRes != null) {
+            Image(
+                painter = painterResource(R.drawable.menu_app_squircle_texture),
+                contentDescription = null,
+                contentScale = ContentScale.Crop,
+                alpha = 0.22f,
+                modifier = Modifier.fillMaxSize()
+            )
+            MenuAppMark(markRes, Modifier.size(width = 96.dp, height = 52.dp))
+        } else {
+            when (preset) {
+                TizenBrandPreset.PLAY_STORE -> PlayStoreLogoOnly(Modifier.size(48.dp))
+                TizenBrandPreset.PLAY_GAMES -> PlayGamesLogoOnly(containerSize = 54.dp, iconSize = 32.dp)
+                TizenBrandPreset.SETTINGS -> SettingsLogoOnly(containerSize = 52.dp, iconSize = 30.dp)
+                TizenBrandPreset.BROWSER -> BrowserInternetLogoOnly(Modifier.size(54.dp))
+                else -> Unit
+            }
+        }
+    }
+}
+
 @Composable
 fun TizenCustomAppArtwork(
     preset: TizenBrandPreset,
     modifier: Modifier = Modifier,
 ) {
-    val bgBrush = when (preset) {
-        TizenBrandPreset.YOUTUBE -> Brush.verticalGradient(
-            listOf(Color(0xFF500F20), Color(0xFF1C080E))
-        )
-
-        TizenBrandPreset.YOUTUBE_MUSIC -> Brush.verticalGradient(
-            listOf(Color(0xFF51253A), Color(0xFF1C0D18))
-        )
-
-        TizenBrandPreset.NETFLIX -> Brush.verticalGradient(
-            listOf(Color(0xFF282226), Color(0xFF0F0D11))
-        )
-
-        TizenBrandPreset.SPOTIFY -> Brush.verticalGradient(
-            listOf(Color(0xFF11452F), Color(0xFF092217))
-        )
-
-        TizenBrandPreset.PRIME_VIDEO -> Brush.verticalGradient(
-            listOf(Color(0xFF1A365E), Color(0xFF0A1428))
-        )
-
-        TizenBrandPreset.DISNEY_PLUS -> Brush.verticalGradient(
-            listOf(Color(0xFF11515E), Color(0xFF091B2A))
-        )
-
-        TizenBrandPreset.MAX -> Brush.verticalGradient(
-            listOf(Color(0xFF363340), Color(0xFF14131B))
-        )
-
-        TizenBrandPreset.VIDIO -> Brush.verticalGradient(
-            listOf(Color(0xFF591D37), Color(0xFF270A1A))
-        )
-
-        TizenBrandPreset.VISION_PLUS -> Brush.verticalGradient(
-            listOf(Color(0xFF163F4D), Color(0xFF0C1B26))
-        )
-
-        TizenBrandPreset.IQIYI -> Brush.verticalGradient(
-            listOf(Color(0xFF184734), Color(0xFF0A201B))
-        )
-
-        TizenBrandPreset.PLAY_STORE -> Brush.verticalGradient(
-            listOf(Color(0xFFFFFFFF), Color(0xFFE8EEF6))
-        )
-
-        TizenBrandPreset.PLAY_GAMES -> Brush.verticalGradient(
-            listOf(Color(0xFF00C853), Color(0xFF008B3C))
-        )
-
-        TizenBrandPreset.SETTINGS -> Brush.verticalGradient(
-            listOf(Color(0xFF4B6382), Color(0xFF263447))
-        )
-
-        TizenBrandPreset.BROWSER -> Brush.verticalGradient(
-            listOf(Color(0xFF6335FF), Color(0xFF441EE0))
-        )
-    }
+    val bgBrush = Brush.verticalGradient(preset.bannerGradientColors())
 
     Box(
         contentAlignment = Alignment.Center,
@@ -233,8 +269,8 @@ internal fun MenuAppMark(@DrawableRes markRes: Int, modifier: Modifier = Modifie
 }
 
 @Composable
-private fun PlayStoreLogoOnly() {
-    Canvas(modifier = Modifier.size(58.dp)) {
+private fun PlayStoreLogoOnly(modifier: Modifier = Modifier.size(58.dp)) {
+    Canvas(modifier = modifier) {
         val w = size.width
         val h = size.height
         val cy = h / 2f
@@ -280,42 +316,48 @@ private fun PlayStoreLogoOnly() {
 }
 
 @Composable
-private fun PlayGamesLogoOnly() {
+private fun PlayGamesLogoOnly(
+    containerSize: androidx.compose.ui.unit.Dp = 64.dp,
+    iconSize: androidx.compose.ui.unit.Dp = 40.dp,
+) {
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
-            .size(64.dp)
+            .size(containerSize)
             .background(Color.White.copy(alpha = 0.22f), CircleShape)
     ) {
         Icon(
             imageVector = Icons.Default.SportsEsports,
             contentDescription = null,
             tint = Color.White,
-            modifier = Modifier.size(40.dp)
+            modifier = Modifier.size(iconSize)
         )
     }
 }
 
 @Composable
-private fun SettingsLogoOnly() {
+private fun SettingsLogoOnly(
+    containerSize: androidx.compose.ui.unit.Dp = 62.dp,
+    iconSize: androidx.compose.ui.unit.Dp = 38.dp,
+) {
     Box(
         contentAlignment = Alignment.Center,
         modifier = Modifier
-            .size(62.dp)
-            .background(Color.White.copy(alpha = 0.16f), RoundedCornerShape(20.dp))
+            .size(containerSize)
+            .background(Color.White.copy(alpha = 0.16f), RoundedCornerShape(18.dp))
     ) {
         Icon(
             imageVector = Icons.Default.Settings,
             contentDescription = null,
             tint = Color.White,
-            modifier = Modifier.size(38.dp)
+            modifier = Modifier.size(iconSize)
         )
     }
 }
 
 @Composable
-private fun BrowserInternetLogoOnly() {
-    Canvas(modifier = Modifier.size(66.dp)) {
+private fun BrowserInternetLogoOnly(modifier: Modifier = Modifier.size(66.dp)) {
+    Canvas(modifier = modifier) {
         val sphereRadius = size.minDimension * 0.34f
         drawCircle(
             brush = Brush.radialGradient(

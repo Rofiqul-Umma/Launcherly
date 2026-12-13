@@ -68,10 +68,9 @@ fun TizenHomeOverlay(
     showAllApps: Boolean,
     isConnected: Boolean,
     isRailFocused: Boolean,
-    favoritesFocusRequester: FocusRequester,
+    toggleAppsFocusRequester: FocusRequester,
     onRailFocusChanged: (Int, Boolean) -> Unit,
-    onSelectFavorites: () -> Unit,
-    onSelectAllApps: () -> Unit,
+    onToggleShowAllApps: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenNetwork: () -> Unit,
     clockWidget: @Composable (Alignment.Horizontal) -> Unit,
@@ -91,10 +90,9 @@ fun TizenHomeOverlay(
         TizenNavigationRail(
             showAllApps = showAllApps,
             isConnected = isConnected,
-            favoritesFocusRequester = favoritesFocusRequester,
+            toggleAppsFocusRequester = toggleAppsFocusRequester,
             onItemFocusChanged = onRailFocusChanged,
-            onSelectFavorites = onSelectFavorites,
-            onSelectAllApps = onSelectAllApps,
+            onToggleShowAllApps = onToggleShowAllApps,
             onOpenSettings = onOpenSettings,
             onOpenNetwork = onOpenNetwork
         )
@@ -245,10 +243,9 @@ private fun TizenAppShelfSection(
 fun TizenNavigationRail(
     showAllApps: Boolean,
     isConnected: Boolean,
-    favoritesFocusRequester: FocusRequester,
+    toggleAppsFocusRequester: FocusRequester,
     onItemFocusChanged: (Int, Boolean) -> Unit,
-    onSelectFavorites: () -> Unit,
-    onSelectAllApps: () -> Unit,
+    onToggleShowAllApps: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenNetwork: () -> Unit,
     modifier: Modifier = Modifier,
@@ -276,24 +273,13 @@ fun TizenNavigationRail(
             verticalArrangement = Arrangement.spacedBy(20.dp)
         ) {
             TizenRailItem(
-                icon = Icons.Default.Star,
-                label = "Favorites",
-                isActiveTab = !showAllApps,
+                icon = if (showAllApps) Icons.Default.Star else Icons.Default.Apps,
+                label = if (showAllApps) "Favorites" else "All Apps",
                 isFirst = true,
                 isLast = false,
-                focusRequester = favoritesFocusRequester,
+                focusRequester = toggleAppsFocusRequester,
                 onFocusChanged = { onItemFocusChanged(0, it) },
-                onConfirm = onSelectFavorites
-            )
-
-            TizenRailItem(
-                icon = Icons.Default.Apps,
-                label = "All Apps",
-                isActiveTab = showAllApps,
-                isFirst = false,
-                isLast = false,
-                onFocusChanged = { onItemFocusChanged(1, it) },
-                onConfirm = onSelectAllApps
+                onConfirm = onToggleShowAllApps
             )
         }
 
@@ -304,21 +290,19 @@ fun TizenNavigationRail(
             TizenRailItem(
                 icon = Icons.Default.Settings,
                 label = "Settings",
-                isActiveTab = false,
                 isFirst = false,
                 isLast = false,
-                onFocusChanged = { onItemFocusChanged(2, it) },
+                onFocusChanged = { onItemFocusChanged(1, it) },
                 onConfirm = onOpenSettings
             )
 
             TizenRailItem(
                 icon = if (isConnected) Icons.Default.Wifi else Icons.Default.WifiOff,
                 label = if (isConnected) "Online" else "Offline",
-                isActiveTab = false,
                 isFirst = false,
                 isLast = true,
                 statusDotColor = if (isConnected) Color(0xFF4ADE80) else Color(0xFFF87171),
-                onFocusChanged = { onItemFocusChanged(3, it) },
+                onFocusChanged = { onItemFocusChanged(2, it) },
                 onConfirm = onOpenNetwork
             )
         }
@@ -329,7 +313,6 @@ fun TizenNavigationRail(
 private fun TizenRailItem(
     icon: ImageVector,
     label: String,
-    isActiveTab: Boolean,
     isFirst: Boolean,
     isLast: Boolean,
     focusRequester: FocusRequester? = null,
@@ -375,18 +358,7 @@ private fun TizenRailItem(
             .focusable()
             .padding(vertical = 4.dp)
     ) {
-        // Active tab left marker (Samsung One UI TV category indicator)
-        Box(
-            modifier = Modifier
-                .width(3.dp)
-                .height(22.dp)
-                .background(
-                    color = if (isActiveTab) Color.White else Color.Transparent,
-                    shape = RoundedCornerShape(topEnd = 2.dp, bottomEnd = 2.dp)
-                )
-        )
-
-        Spacer(modifier = Modifier.width(6.dp))
+        Spacer(modifier = Modifier.width(9.dp))
 
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -398,11 +370,7 @@ private fun TizenRailItem(
                     modifier = Modifier
                         .size(44.dp)
                         .background(
-                            color = when {
-                                isFocused -> Color(0xFFF4F6FA)
-                                isActiveTab -> Color.White.copy(alpha = 0.16f)
-                                else -> Color.Transparent
-                            },
+                            color = if (isFocused) Color(0xFFF4F6FA) else Color.White.copy(alpha = 0.12f),
                             shape = CircleShape
                         )
                         .then(
@@ -436,8 +404,8 @@ private fun TizenRailItem(
             Text(
                 text = label,
                 fontSize = 11.sp,
-                fontWeight = if (isFocused || isActiveTab) FontWeight.SemiBold else FontWeight.Normal,
-                color = if (isFocused || isActiveTab) TVColors.OnSurface else TVColors.OnSurfaceVariant,
+                fontWeight = if (isFocused) FontWeight.SemiBold else FontWeight.Normal,
+                color = if (isFocused) TVColors.OnSurface else TVColors.OnSurfaceVariant,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis
             )

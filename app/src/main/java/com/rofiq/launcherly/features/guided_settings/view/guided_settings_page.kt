@@ -178,11 +178,14 @@ fun TwoPaneSettingsContent(
         else -> "Press OK to show or hide the clock and date overlay on Home."
     }
 
+    val isTizenTheme = launcherTheme == LauncherThemeStyle.TIZEN_OS
+    val isFireTvTheme = launcherTheme == LauncherThemeStyle.FIRE_TV
+
     Box(
         modifier = modifier
             .fillMaxSize()
             .testTag("settings_panel")
-            .background(TVColors.Background)
+            .background(if (isFireTvTheme) Color(0xFF0B0E14) else TVColors.Background)
             .padding(horizontal = 48.dp, vertical = 24.dp)
     ) {
         Row(
@@ -289,7 +292,8 @@ fun TwoPaneSettingsContent(
                         item = item,
                         isToggle = item.title == "Show Clock & Date",
                         toggleOn = showClockAndDate,
-                        isTizenTheme = launcherTheme == LauncherThemeStyle.TIZEN_OS,
+                        isTizenTheme = isTizenTheme,
+                        isFireTvTheme = isFireTvTheme,
                         focusRequester = if (index == 0) firstItemFocusRequester else null,
                         onFocused = { focused ->
                             if (focused) focusedIndex = index
@@ -310,6 +314,7 @@ private fun TwoPaneSettingsRow(
     focusRequester: FocusRequester?,
     onFocused: (Boolean) -> Unit,
     isTizenTheme: Boolean = false,
+    isFireTvTheme: Boolean = false,
 ) {
     var isFocused by remember { mutableStateOf(false) }
     val scaleState = animateFloatAsState(
@@ -348,7 +353,7 @@ private fun TwoPaneSettingsRow(
             .drawWithContent {
                 drawContent()
                 val alpha = borderAlphaState.value
-                if (alpha > 0.01f && !isTizenTheme) {
+                if (alpha > 0.01f && !isTizenTheme && !isFireTvTheme) {
                     val cornerPx = 16.dp.toPx()
                     drawRoundRect(
                         color = TVColors.OnSurface.copy(alpha = alpha),
@@ -359,8 +364,9 @@ private fun TwoPaneSettingsRow(
             },
         colors = CardDefaults.cardColors(
             containerColor = when {
-                isTizenTheme && isFocused -> Color(0xFFF4F6FA)
+                (isTizenTheme || isFireTvTheme) && isFocused -> Color(0xFFF8FAFC)
                 isTizenTheme -> Color(0xFF1A1E26).copy(alpha = 0.88f)
+                isFireTvTheme -> Color(0xFF141922).copy(alpha = 0.90f)
                 isFocused -> TVColors.SurfaceVariant
                 else -> TVColors.Surface.copy(alpha = 0.72f)
             }
@@ -368,15 +374,16 @@ private fun TwoPaneSettingsRow(
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
         shape = RoundedCornerShape(16.dp)
     ) {
-        val primaryColor = if (isTizenTheme && isFocused) Color(0xFF121418) else TVColors.OnSurface
-        val secondaryColor = if (isTizenTheme && isFocused) Color(0xFF474E5A) else TVColors.OnSurfaceVariant
+        val primaryColor = if ((isTizenTheme || isFireTvTheme) && isFocused) Color(0xFF0B0E14) else TVColors.OnSurface
+        val secondaryColor = if ((isTizenTheme || isFireTvTheme) && isFocused) Color(0xFF474E5A) else TVColors.OnSurfaceVariant
         val iconCircleBg = when {
+            isFireTvTheme && isFocused -> Color(0xFF0B0E14)
             isTizenTheme && isFocused -> Color(0xFF121418)
             isFocused -> TVColors.OnSurface
             else -> TVColors.SurfaceVariant
         }
         val iconTint = when {
-            isTizenTheme && isFocused -> Color.White
+            (isTizenTheme || isFireTvTheme) && isFocused -> Color.White
             isFocused -> TVColors.Background
             else -> TVColors.OnSurface
         }

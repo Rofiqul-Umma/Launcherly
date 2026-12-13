@@ -1,5 +1,6 @@
 package com.rofiq.launcherly
 
+import androidx.compose.ui.text.font.FontWeight
 import com.rofiq.launcherly.common.text_style.OneUiSansFontFamily
 import com.rofiq.launcherly.common.text_style.RobotoFontFamily
 import com.rofiq.launcherly.common.text_style.materialTypographyForTheme
@@ -13,10 +14,11 @@ import org.junit.Test
 class TvTypographyTest {
 
     @Test
-    fun tvFontFamilyForTheme_mapsGlassmorphismToRobotoAndTizenToOneUiSans() {
+    fun tvFontFamilyForTheme_mapsThemesToExpectedFontFamilies() {
         assertNotEquals(RobotoFontFamily, OneUiSansFontFamily)
         assertEquals(RobotoFontFamily, tvFontFamilyForTheme(LauncherThemeStyle.GLASSMORPHISM))
         assertEquals(OneUiSansFontFamily, tvFontFamilyForTheme(LauncherThemeStyle.TIZEN_OS))
+        assertEquals(RobotoFontFamily, tvFontFamilyForTheme(LauncherThemeStyle.FIRE_TV))
     }
 
     @Test
@@ -32,6 +34,11 @@ class TvTypographyTest {
         assertEquals(OneUiSansFontFamily, tizenTokens.bodyLarge.fontFamily)
         assertEquals(OneUiSansFontFamily, tizenTokens.bodyRegular.fontFamily)
         assertEquals(OneUiSansFontFamily, tizenTokens.bodySmall.fontFamily)
+
+        val fireTvTokens = tvTypographyTokensForTheme(LauncherThemeStyle.FIRE_TV)
+        assertEquals(RobotoFontFamily, fireTvTokens.headerLarge.fontFamily)
+        assertEquals(FontWeight.SemiBold, fireTvTokens.headerLarge.fontWeight)
+        assertEquals(FontWeight.Medium, fireTvTokens.bodyLarge.fontWeight)
     }
 
     @Test
@@ -51,5 +58,9 @@ class TvTypographyTest {
         assertEquals(OneUiSansFontFamily, tizenTypography.bodyLarge.fontFamily)
         assertEquals(OneUiSansFontFamily, tizenTypography.bodyMedium.fontFamily)
         assertEquals(OneUiSansFontFamily, tizenTypography.labelSmall.fontFamily)
+
+        val fireTvTypography = materialTypographyForTheme(LauncherThemeStyle.FIRE_TV)
+        assertEquals(RobotoFontFamily, fireTvTypography.displayLarge.fontFamily)
+        assertEquals(RobotoFontFamily, fireTvTypography.bodyLarge.fontFamily)
     }
 }

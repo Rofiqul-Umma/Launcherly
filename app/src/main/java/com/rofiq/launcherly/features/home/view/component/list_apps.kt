@@ -94,6 +94,7 @@ private data class TileVisualSpec(
     val alwaysShowLabel: Boolean,
     val focusedContainerCorner: Dp?,
     val tizenEmboSurface: Boolean = false,
+    val fireTvSurface: Boolean = false,
 )
 
 private fun MenuRowStyle.toSpec(): TileVisualSpec = when (this) {
@@ -166,6 +167,21 @@ private fun MenuRowStyle.toSpec(): TileVisualSpec = when (this) {
         alwaysShowLabel = false,
         focusedContainerCorner = null,
         tizenEmboSurface = true
+    )
+
+    MenuRowStyle.FIRE_TV_BANNER -> TileVisualSpec(
+        tileWidth = 168.dp,
+        tileHeight = 94.dp,
+        iconSize = 48.dp,
+        cornerRadius = 12.dp,
+        spacing = 16.dp,
+        focusedBorderWidth = 2.5.dp,
+        lift = 5.dp,
+        drawUnfocusedSurface = true,
+        centeredLabel = true,
+        alwaysShowLabel = true,
+        focusedContainerCorner = null,
+        fireTvSurface = true
     )
 }
 
@@ -389,7 +405,13 @@ private fun AppDockItem(
     }
     val brandMarkRes = brandPreset?.markRes
     val tizenBrandPreset = brandPreset.takeIf { spec.tizenEmboSurface }
-    val hasFullBleedArtwork = tizenBrandPreset != null
+    val fireTvBrandPreset = brandPreset.takeIf { spec.fireTvSurface }
+    val hasFullBleedArtwork = tizenBrandPreset != null ||
+        fireTvBrandPreset != null ||
+        (spec.fireTvSurface && app.banner != null)
+    val ambientGlowColor = remember(brandPreset) {
+        brandPreset?.ambientGlowColor() ?: Color.White
+    }
 
     Column(
         horizontalAlignment = if (spec.centeredLabel) Alignment.CenterHorizontally else Alignment.Start,
@@ -426,246 +448,348 @@ private fun AppDockItem(
                     scaleY = s
                     translationY = -spec.lift.toPx() * p
                 }
-                .clip(if (spec.tizenEmboSurface) TizenSquircleShape else RoundedCornerShape(spec.cornerRadius))
-                .drawWithCache {
-                    val corner = CornerRadius(spec.cornerRadius.toPx(), spec.cornerRadius.toPx())
-                    val squirclePath = if (spec.tizenEmboSurface) buildTizenSquirclePath(size) else null
-                    val squircleUnfocusedBorderPath = if (spec.tizenEmboSurface) {
-                        buildTizenSquirclePath(size, 0.5.dp.toPx())
-                    } else {
-                        null
-                    }
-                    val squircleFocusedBorderPath = if (spec.tizenEmboSurface) {
-                        buildTizenSquirclePath(size, spec.focusedBorderWidth.toPx() * 0.5f)
-                    } else {
-                        null
-                    }
-                    val unfocusedFill = if (spec.tizenEmboSurface) {
-                        Brush.verticalGradient(
-                            colors = listOf(
-                                Color(0xFF282D37).copy(alpha = 0.90f),
-                                Color(0xFF1A1D24).copy(alpha = 0.92f)
+                .then(
+                    if (spec.fireTvSurface) {
+                        Modifier.drawWithCache {
+                            val glowRadius = size.maxDimension * 0.72f
+                            val centerOffset = Offset(size.width / 2f, size.height * 0.56f)
+                            val haloBrush = Brush.radialGradient(
+                                colors = listOf(
+                                    ambientGlowColor.copy(alpha = 0.34f),
+                                    ambientGlowColor.copy(alpha = 0.10f),
+                                    Color.Transparent
+                                ),
+                                center = centerOffset,
+                                radius = glowRadius
                             )
-                        )
-                    } else {
-                        Brush.linearGradient(
-                            colors = listOf(
-                                Color.White.copy(alpha = 0.14f),
-                                Color(0xFF141820).copy(alpha = 0.56f),
-                                Color(0xFF0E1117).copy(alpha = 0.64f)
-                            ),
-                            start = Offset.Zero,
-                            end = Offset(size.width, size.height)
-                        )
-                    }
-                    val unfocusedBorder = if (spec.tizenEmboSurface) {
-                        Brush.verticalGradient(
-                            colors = listOf(
-                                Color.White.copy(alpha = 0.28f),
-                                Color.White.copy(alpha = 0.08f)
-                            )
-                        )
-                    } else {
-                        Brush.linearGradient(
-                            colors = listOf(
-                                Color.White.copy(alpha = 0.30f),
-                                Color.White.copy(alpha = 0.08f)
-                            ),
-                            start = Offset.Zero,
-                            end = Offset(size.width, size.height)
-                        )
-                    }
-                    val unfocusedBorderStroke = Stroke(width = 1.dp.toPx())
-
-                    // Embo / specular rim for Tizen or neutral frosted glass
-                    val emboHighlightBand = Brush.verticalGradient(
-                        colors = listOf(
-                            Color.White.copy(alpha = if (spec.tizenEmboSurface) 0.20f else 0.38f),
-                            Color.Transparent
-                        ),
-                        startY = 0f,
-                        endY = size.height * 0.34f
-                    )
-
-                    val focusedFill = if (spec.tizenEmboSurface) {
-                        Brush.verticalGradient(
-                            colors = listOf(
-                                Color(0xFF3A4150).copy(alpha = 0.95f),
-                                Color(0xFF232833).copy(alpha = 0.96f)
-                            )
-                        )
-                    } else {
-                        Brush.linearGradient(
-                            colors = listOf(
-                                Color.White.copy(alpha = 0.36f),
-                                Color.White.copy(alpha = 0.20f),
-                                Color.White.copy(alpha = 0.14f)
-                            ),
-                            start = Offset.Zero,
-                            end = Offset(size.width, size.height)
-                        )
-                    }
-                    val focusedBorder = if (spec.tizenEmboSurface) {
-                        Brush.verticalGradient(
-                            colors = listOf(
-                                Color.White,
-                                Color.White.copy(alpha = 0.85f)
-                            )
-                        )
-                    } else {
-                        Brush.linearGradient(
-                            colors = listOf(
-                                Color.White.copy(alpha = 0.92f),
-                                Color.White.copy(alpha = 0.50f)
-                            ),
-                            start = Offset.Zero,
-                            end = Offset(size.width, size.height)
-                        )
-                    }
-                    val focusedBorderStroke = Stroke(width = spec.focusedBorderWidth.toPx())
-
-                    onDrawWithContent {
-                        val p = focusProgressState.value
-                        if (!hasFullBleedArtwork && spec.drawUnfocusedSurface) {
-                            if (squirclePath != null) {
-                                drawPath(path = squirclePath, brush = unfocusedFill)
-                            } else {
-                                drawRoundRect(brush = unfocusedFill, cornerRadius = corner)
+                            onDrawBehind {
+                                val p = focusProgressState.value
+                                if (p > 0.01f) {
+                                    drawCircle(
+                                        brush = haloBrush,
+                                        center = centerOffset,
+                                        radius = glowRadius,
+                                        alpha = p
+                                    )
+                                }
                             }
                         }
-                        if (!hasFullBleedArtwork && p > 0.01f) {
-                            if (squirclePath != null) {
-                                drawPath(path = squirclePath, brush = focusedFill, alpha = p)
-                            } else {
-                                drawRoundRect(brush = focusedFill, cornerRadius = corner, alpha = p)
-                            }
-                        }
-
-                        drawContent()
-
-                        if (spec.tizenEmboSurface || (!hasFullBleedArtwork && p > 0.01f)) {
-                            val sheenAlpha = if (spec.tizenEmboSurface) 0.45f + 0.55f * p else p
-                            drawRect(
-                                brush = emboHighlightBand,
-                                topLeft = Offset.Zero,
-                                size = Size(size.width, size.height * 0.34f),
-                                alpha = sheenAlpha
-                            )
-                        }
-                        if (spec.drawUnfocusedSurface) {
-                            if (squircleUnfocusedBorderPath != null) {
-                                drawPath(
-                                    path = squircleUnfocusedBorderPath,
-                                    brush = unfocusedBorder,
-                                    style = unfocusedBorderStroke
-                                )
-                            } else {
-                                drawRoundRect(
-                                    brush = unfocusedBorder,
-                                    cornerRadius = corner,
-                                    style = unfocusedBorderStroke
-                                )
-                            }
-                        }
-                        if (p > 0.01f) {
-                            if (squircleFocusedBorderPath != null) {
-                                drawPath(
-                                    path = squircleFocusedBorderPath,
-                                    brush = focusedBorder,
-                                    style = focusedBorderStroke,
-                                    alpha = p
-                                )
-                            } else {
-                                drawRoundRect(
-                                    brush = focusedBorder,
-                                    cornerRadius = corner,
-                                    style = focusedBorderStroke,
-                                    alpha = p
-                                )
-                            }
-                        }
+                    } else {
+                        Modifier
                     }
-                }
+                )
         ) {
-            when {
-                tizenBrandPreset != null -> {
-                    TizenCustomAppArtwork(
-                        preset = tizenBrandPreset,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .graphicsLayer {
-                                val s = 1f + 0.05f * focusProgressState.value
-                                scaleX = s
-                                scaleY = s
-                            }
-                    )
-                }
-
-                brandPreset != null && brandMarkRes != null -> {
-                    MenuAppMark(
-                        markRes = brandMarkRes,
-                        modifier = Modifier
-                            .testTag("menu_app_art_${brandPreset.name.lowercase()}")
-                            .size(
-                                width = minOf(spec.tileWidth - 14.dp, 84.dp),
-                                height = spec.iconSize
+            Box(
+                contentAlignment = Alignment.Center,
+                modifier = Modifier
+                    .fillMaxSize()
+                    .clip(if (spec.tizenEmboSurface) TizenSquircleShape else RoundedCornerShape(spec.cornerRadius))
+                    .drawWithCache {
+                        val corner = CornerRadius(spec.cornerRadius.toPx(), spec.cornerRadius.toPx())
+                        val squirclePath = if (spec.tizenEmboSurface) buildTizenSquirclePath(size) else null
+                        val squircleUnfocusedBorderPath = if (spec.tizenEmboSurface) {
+                            buildTizenSquirclePath(size, 0.5.dp.toPx())
+                        } else {
+                            null
+                        }
+                        val squircleFocusedBorderPath = if (spec.tizenEmboSurface) {
+                            buildTizenSquirclePath(size, spec.focusedBorderWidth.toPx() * 0.5f)
+                        } else {
+                            null
+                        }
+                        val unfocusedFill = when {
+                            spec.tizenEmboSurface -> Brush.verticalGradient(
+                                colors = listOf(
+                                    Color(0xFF282D37).copy(alpha = 0.90f),
+                                    Color(0xFF1A1D24).copy(alpha = 0.92f)
+                                )
                             )
-                            .graphicsLayer {
-                                val s = 1f + 0.06f * focusProgressState.value
-                                scaleX = s
-                                scaleY = s
-                            }
-                    )
-                }
 
-                spec.tizenEmboSurface && app.banner != null -> {
-                    GlideImage(
-                        model = app.banner,
-                        contentDescription = app.name,
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .padding(8.dp)
-                            .graphicsLayer {
-                                val s = 1f + 0.05f * focusProgressState.value
-                                scaleX = s
-                                scaleY = s
+                            spec.fireTvSurface -> Brush.linearGradient(
+                                colors = listOf(
+                                    Color(0xFF171E2B).copy(alpha = 0.94f),
+                                    Color(0xFF0C1018).copy(alpha = 0.96f)
+                                ),
+                                start = Offset.Zero,
+                                end = Offset(size.width, size.height)
+                            )
+
+                            else -> Brush.linearGradient(
+                                colors = listOf(
+                                    Color.White.copy(alpha = 0.14f),
+                                    Color(0xFF141820).copy(alpha = 0.56f),
+                                    Color(0xFF0E1117).copy(alpha = 0.64f)
+                                ),
+                                start = Offset.Zero,
+                                end = Offset(size.width, size.height)
+                            )
+                        }
+                        val unfocusedBorder = when {
+                            spec.tizenEmboSurface -> Brush.verticalGradient(
+                                colors = listOf(
+                                    Color.White.copy(alpha = 0.28f),
+                                    Color.White.copy(alpha = 0.08f)
+                                )
+                            )
+
+                            spec.fireTvSurface -> Brush.verticalGradient(
+                                colors = listOf(
+                                    Color.White.copy(alpha = 0.16f),
+                                    Color.White.copy(alpha = 0.05f)
+                                )
+                            )
+
+                            else -> Brush.linearGradient(
+                                colors = listOf(
+                                    Color.White.copy(alpha = 0.30f),
+                                    Color.White.copy(alpha = 0.08f)
+                                ),
+                                start = Offset.Zero,
+                                end = Offset(size.width, size.height)
+                            )
+                        }
+                        val unfocusedBorderStroke = Stroke(width = 1.dp.toPx())
+
+                        // Embo / specular rim for Tizen or neutral frosted glass
+                        val emboHighlightBand = Brush.verticalGradient(
+                            colors = listOf(
+                                Color.White.copy(alpha = if (spec.tizenEmboSurface) 0.20f else 0.38f),
+                                Color.Transparent
+                            ),
+                            startY = 0f,
+                            endY = size.height * 0.34f
+                        )
+
+                        val focusedFill = when {
+                            spec.tizenEmboSurface -> Brush.verticalGradient(
+                                colors = listOf(
+                                    Color(0xFF3A4150).copy(alpha = 0.95f),
+                                    Color(0xFF232833).copy(alpha = 0.96f)
+                                )
+                            )
+
+                            spec.fireTvSurface -> Brush.linearGradient(
+                                colors = listOf(
+                                    Color(0xFF222B3B).copy(alpha = 0.96f),
+                                    Color(0xFF111722).copy(alpha = 0.96f)
+                                ),
+                                start = Offset.Zero,
+                                end = Offset(size.width, size.height)
+                            )
+
+                            else -> Brush.linearGradient(
+                                colors = listOf(
+                                    Color.White.copy(alpha = 0.36f),
+                                    Color.White.copy(alpha = 0.20f),
+                                    Color.White.copy(alpha = 0.14f)
+                                ),
+                                start = Offset.Zero,
+                                end = Offset(size.width, size.height)
+                            )
+                        }
+                        val focusedBorder = when {
+                            spec.tizenEmboSurface -> Brush.verticalGradient(
+                                colors = listOf(
+                                    Color.White,
+                                    Color.White.copy(alpha = 0.85f)
+                                )
+                            )
+
+                            spec.fireTvSurface -> Brush.verticalGradient(
+                                colors = listOf(
+                                    Color.White,
+                                    Color.White.copy(alpha = 0.94f)
+                                )
+                            )
+
+                            else -> Brush.linearGradient(
+                                colors = listOf(
+                                    Color.White.copy(alpha = 0.92f),
+                                    Color.White.copy(alpha = 0.50f)
+                                ),
+                                start = Offset.Zero,
+                                end = Offset(size.width, size.height)
+                            )
+                        }
+                        val focusedBorderWidthPx = spec.focusedBorderWidth.toPx()
+                        val focusedBorderStroke = Stroke(width = focusedBorderWidthPx)
+                        val fireTvInnerSepStroke = Stroke(width = 1.dp.toPx())
+                        val fireTvInnerTopLeft = Offset(focusedBorderWidthPx, focusedBorderWidthPx)
+                        val fireTvInnerSize = Size(
+                            (size.width - focusedBorderWidthPx * 2f).coerceAtLeast(1f),
+                            (size.height - focusedBorderWidthPx * 2f).coerceAtLeast(1f)
+                        )
+                        val fireTvInnerCorner = CornerRadius(
+                            (corner.x - focusedBorderWidthPx).coerceAtLeast(0f),
+                            (corner.y - focusedBorderWidthPx).coerceAtLeast(0f)
+                        )
+
+                        onDrawWithContent {
+                            val p = focusProgressState.value
+                            if (!hasFullBleedArtwork && spec.drawUnfocusedSurface) {
+                                if (squirclePath != null) {
+                                    drawPath(path = squirclePath, brush = unfocusedFill)
+                                } else {
+                                    drawRoundRect(brush = unfocusedFill, cornerRadius = corner)
+                                }
                             }
-                    ) { requestBuilder ->
-                        requestBuilder.override(320, 180)
+                            if (!hasFullBleedArtwork && p > 0.01f) {
+                                if (squirclePath != null) {
+                                    drawPath(path = squirclePath, brush = focusedFill, alpha = p)
+                                } else {
+                                    drawRoundRect(brush = focusedFill, cornerRadius = corner, alpha = p)
+                                }
+                            }
+
+                            drawContent()
+
+                            if (spec.tizenEmboSurface || (!spec.fireTvSurface && !hasFullBleedArtwork && p > 0.01f)) {
+                                val sheenAlpha = if (spec.tizenEmboSurface) 0.45f + 0.55f * p else p
+                                drawRect(
+                                    brush = emboHighlightBand,
+                                    topLeft = Offset.Zero,
+                                    size = Size(size.width, size.height * 0.34f),
+                                    alpha = sheenAlpha
+                                )
+                            }
+                            if (spec.drawUnfocusedSurface) {
+                                if (squircleUnfocusedBorderPath != null) {
+                                    drawPath(
+                                        path = squircleUnfocusedBorderPath,
+                                        brush = unfocusedBorder,
+                                        style = unfocusedBorderStroke
+                                    )
+                                } else {
+                                    drawRoundRect(
+                                        brush = unfocusedBorder,
+                                        cornerRadius = corner,
+                                        style = unfocusedBorderStroke
+                                    )
+                                }
+                            }
+                            if (p > 0.01f) {
+                                if (squircleFocusedBorderPath != null) {
+                                    drawPath(
+                                        path = squircleFocusedBorderPath,
+                                        brush = focusedBorder,
+                                        style = focusedBorderStroke,
+                                        alpha = p
+                                    )
+                                } else {
+                                    if (spec.fireTvSurface) {
+                                        drawRoundRect(
+                                            color = Color(0xFF0B0E14),
+                                            topLeft = fireTvInnerTopLeft,
+                                            size = fireTvInnerSize,
+                                            cornerRadius = fireTvInnerCorner,
+                                            style = fireTvInnerSepStroke,
+                                            alpha = 0.55f * p
+                                        )
+                                    }
+                                    drawRoundRect(
+                                        brush = focusedBorder,
+                                        cornerRadius = corner,
+                                        style = focusedBorderStroke,
+                                        alpha = p
+                                    )
+                                }
+                            }
+                        }
                     }
-                }
-
-                spec.tizenEmboSurface && app.icon is AdaptiveIconDrawable -> {
-                    GlideImage(
-                        model = app.icon,
-                        contentDescription = app.name,
-                        contentScale = ContentScale.Crop,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .graphicsLayer {
-                                val s = 1.32f + 0.05f * focusProgressState.value
-                                scaleX = s
-                                scaleY = s
-                            }
-                    ) { requestBuilder ->
-                        requestBuilder.override(220, 220)
+            ) {
+                when {
+                    tizenBrandPreset != null -> {
+                        TizenCustomAppArtwork(
+                            preset = tizenBrandPreset,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .graphicsLayer {
+                                    val s = 1f + 0.05f * focusProgressState.value
+                                    scaleX = s
+                                    scaleY = s
+                                }
+                        )
                     }
-                }
 
-                else -> {
-                    GlideImage(
-                        model = app.icon,
-                        contentDescription = app.name,
-                        modifier = Modifier
-                            .size(spec.iconSize)
-                            .graphicsLayer {
-                                val s = 1f + 0.06f * focusProgressState.value
-                                scaleX = s
-                                scaleY = s
-                            }
-                    ) { requestBuilder ->
-                        requestBuilder.override(160, 160)
+                    fireTvBrandPreset != null -> {
+                        FireTvCustomBannerArtwork(
+                            preset = fireTvBrandPreset,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .graphicsLayer {
+                                    val s = 1f + 0.04f * focusProgressState.value
+                                    scaleX = s
+                                    scaleY = s
+                                }
+                        )
+                    }
+
+                    brandPreset != null && brandMarkRes != null -> {
+                        MenuAppMark(
+                            markRes = brandMarkRes,
+                            modifier = Modifier
+                                .testTag("menu_app_art_${brandPreset.name.lowercase()}")
+                                .size(
+                                    width = minOf(spec.tileWidth - 14.dp, 84.dp),
+                                    height = spec.iconSize
+                                )
+                                .graphicsLayer {
+                                    val s = 1f + 0.06f * focusProgressState.value
+                                    scaleX = s
+                                    scaleY = s
+                                }
+                        )
+                    }
+
+                    (spec.tizenEmboSurface || spec.fireTvSurface) && app.banner != null -> {
+                        GlideImage(
+                            model = app.banner,
+                            contentDescription = app.name,
+                            contentScale = if (spec.fireTvSurface) ContentScale.Crop else ContentScale.Fit,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .then(if (spec.fireTvSurface) Modifier else Modifier.padding(8.dp))
+                                .graphicsLayer {
+                                    val s = 1f + 0.05f * focusProgressState.value
+                                    scaleX = s
+                                    scaleY = s
+                                }
+                        ) { requestBuilder ->
+                            requestBuilder.override(320, 180)
+                        }
+                    }
+
+                    spec.tizenEmboSurface && app.icon is AdaptiveIconDrawable -> {
+                        GlideImage(
+                            model = app.icon,
+                            contentDescription = app.name,
+                            contentScale = ContentScale.Crop,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .graphicsLayer {
+                                    val s = 1.32f + 0.05f * focusProgressState.value
+                                    scaleX = s
+                                    scaleY = s
+                                }
+                        ) { requestBuilder ->
+                            requestBuilder.override(220, 220)
+                        }
+                    }
+
+                    else -> {
+                        GlideImage(
+                            model = app.icon,
+                            contentDescription = app.name,
+                            modifier = Modifier
+                                .size(spec.iconSize)
+                                .graphicsLayer {
+                                    val s = 1f + 0.06f * focusProgressState.value
+                                    scaleX = s
+                                    scaleY = s
+                                }
+                        ) { requestBuilder ->
+                            requestBuilder.override(160, 160)
+                        }
                     }
                 }
             }
@@ -684,7 +808,11 @@ private fun AppDockItem(
                 style = TVTypography.BodySmall.copy(
                     color = Color.White,
                     fontSize = 13.sp,
-                    fontWeight = if (isFocused) FontWeight.Medium else FontWeight.Normal,
+                    fontWeight = when {
+                        isFocused && spec.fireTvSurface -> FontWeight.SemiBold
+                        isFocused -> FontWeight.Medium
+                        else -> FontWeight.Normal
+                    },
                     textAlign = if (spec.centeredLabel) TextAlign.Center else TextAlign.Start
                 ),
                 maxLines = 1,

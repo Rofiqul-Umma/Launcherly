@@ -3,6 +3,7 @@ package com.rofiq.launcherly
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.size
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Settings
@@ -49,6 +50,7 @@ import com.rofiq.launcherly.features.guided_settings.view.SettingsButtonList
 import com.rofiq.launcherly.features.guided_settings.view.SettingsItem
 import com.rofiq.launcherly.features.guided_settings.view.TwoPaneSettingsContent
 import com.rofiq.launcherly.features.home.model.AppInfoModel
+import com.rofiq.launcherly.features.home.view.component.FireTvCommandBar
 import com.rofiq.launcherly.features.home.view.component.ListAppsContent
 import com.rofiq.launcherly.features.home.view.component.TizenNavigationRail
 import com.rofiq.launcherly.features.home.view_model.HomeEmptyFetchAppsState
@@ -322,10 +324,10 @@ class TvDpadNavigationTest {
                     val nextTheme = current.launcherTheme.next()
                     current = current.copy(
                         launcherTheme = nextTheme,
-                        menuRowStyle = if (nextTheme == LauncherThemeStyle.TIZEN_OS) {
-                            MenuRowStyle.TIZEN_SQUIRCLE
-                        } else {
-                            MenuRowStyle.GLASS_RECT
+                        menuRowStyle = when (nextTheme) {
+                            LauncherThemeStyle.TIZEN_OS -> MenuRowStyle.TIZEN_SQUIRCLE
+                            LauncherThemeStyle.FIRE_TV -> MenuRowStyle.FIRE_TV_BANNER
+                            LauncherThemeStyle.GLASSMORPHISM -> MenuRowStyle.GLASS_RECT
                         }
                     )
                 },
@@ -364,6 +366,10 @@ class TvDpadNavigationTest {
         composeRule.onNode(focusableItemWithText("App Row Style")).assertIsFocused()
         composeRule.onRoot().performKeyInput { pressKey(Key.DirectionCenter) }
         composeRule.waitForIdle()
+        composeRule.onNode(focusableItemWithText("Fire TV Tiles · Wide 16:9 full-bleed cinema tiles")).assertExists()
+
+        composeRule.onRoot().performKeyInput { pressKey(Key.DirectionCenter) }
+        composeRule.waitForIdle()
         composeRule.onNode(focusableItemWithText("Glass Tiles · Sharp frosted rectangular tiles")).assertExists()
 
         repeat(2) {
@@ -379,18 +385,21 @@ class TvDpadNavigationTest {
     @Test
     fun tizenNavigationRail_dpadNavigatesVerticalItemsAndActivates() {
         var lastAction = ""
+        var showAllApps by mutableStateOf(false)
         composeRule.setContent {
             val requester = remember { FocusRequester() }
             androidx.compose.runtime.LaunchedEffect(Unit) {
                 requester.requestFocus()
             }
             TizenNavigationRail(
-                showAllApps = false,
+                showAllApps = showAllApps,
                 isConnected = true,
-                favoritesFocusRequester = requester,
+                toggleAppsFocusRequester = requester,
                 onItemFocusChanged = { _, _ -> },
-                onSelectFavorites = { lastAction = "favorites" },
-                onSelectAllApps = { lastAction = "all_apps" },
+                onToggleShowAllApps = {
+                    showAllApps = !showAllApps
+                    lastAction = "toggle"
+                },
                 onOpenSettings = { lastAction = "settings" },
                 onOpenNetwork = { lastAction = "network" }
             )
@@ -398,22 +407,21 @@ class TvDpadNavigationTest {
 
         composeRule.waitUntil(timeoutMillis = 3_000) {
             runCatching {
-                composeRule.onNode(focusableItemWithText("Favorites")).assertIsFocused()
+                composeRule.onNode(focusableItemWithText("All Apps")).assertIsFocused()
                 true
             }.getOrDefault(false)
         }
 
-        // Up on first item must stay on Favorites (non-looping per Tizen guidelines).
+        // Up on first item must stay on the mode-toggle button (non-looping per Tizen guidelines).
         composeRule.onRoot().performKeyInput { pressKey(Key.DirectionUp) }
         composeRule.waitForIdle()
-        composeRule.onNode(focusableItemWithText("Favorites")).assertIsFocused()
-
-        composeRule.onRoot().performKeyInput { pressKey(Key.DirectionDown) }
-        composeRule.waitForIdle()
         composeRule.onNode(focusableItemWithText("All Apps")).assertIsFocused()
+
         composeRule.onRoot().performKeyInput { pressKey(Key.DirectionCenter) }
         composeRule.waitForIdle()
-        assertEquals("all_apps", lastAction)
+        assertEquals("toggle", lastAction)
+        assertTrue(showAllApps)
+        composeRule.onNode(focusableItemWithText("Favorites")).assertIsFocused()
 
         composeRule.onRoot().performKeyInput { pressKey(Key.DirectionDown) }
         composeRule.waitForIdle()
@@ -529,12 +537,79 @@ class TvDpadNavigationTest {
         composeRule.waitForIdle()
         assertEquals("com.iqiyi.i18n.tv", launchedPkg)
 
-        MenuRowStyle.entries.filterNot { it == MenuRowStyle.TIZEN_SQUIRCLE }.forEach { style ->
-            activeStyle = style
-            composeRule.onNodeWithTag("menu_app_art_youtube", useUnmergedTree = true).assertIsDisplayed()
-            composeRule.onNodeWithTag("menu_app_art_youtube_music", useUnmergedTree = true).assertIsDisplayed()
-            composeRule.onNodeWithTag("menu_app_art_iqiyi", useUnmergedTree = true).assertIsDisplayed()
+        activeStyle = MenuRowStyle.FIRE_TV_BANNER
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("fire_tv_custom_art_youtube", useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onNodeWithTag("fire_tv_custom_art_youtube_music", useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onNodeWithTag("fire_tv_custom_art_iqiyi", useUnmergedTree = true).assertIsDisplayed()
+        composeRule.onNodeWithTag("fire_tv_custom_art_settings", useUnmergedTree = true).assertIsDisplayed()
+
+        MenuRowStyle.entries
+            .filterNot { it == MenuRowStyle.TIZEN_SQUIRCLE || it == MenuRowStyle.FIRE_TV_BANNER }
+            .forEach { style ->
+                activeStyle = style
+                composeRule.onNodeWithTag("menu_app_art_youtube", useUnmergedTree = true).assertIsDisplayed()
+                composeRule.onNodeWithTag("menu_app_art_youtube_music", useUnmergedTree = true).assertIsDisplayed()
+                composeRule.onNodeWithTag("menu_app_art_iqiyi", useUnmergedTree = true).assertIsDisplayed()
+            }
+    }
+
+    @Test
+    fun fireTvLayout_dpadNavigatesBetweenCommandBarAndBannerRow() {
+        var launchedPkg by mutableStateOf<String?>(null)
+        var isBarFocused by mutableStateOf(false)
+        val apps = listOf(
+            AppInfoModel("Disney+", "com.disney.disneyplus", null, null),
+            AppInfoModel("Spotify", "com.spotify.tv.android", null, null),
+            AppInfoModel("YouTube", "com.google.android.youtube.tv", null, null),
+        )
+
+        composeRule.setContent {
+            val requester = remember { FocusRequester() }
+            Column(modifier = Modifier.fillMaxSize()) {
+                FireTvCommandBar(
+                    showAllApps = false,
+                    isConnected = true,
+                    toggleAppsFocusRequester = requester,
+                    onItemFocusChanged = { _, focused -> isBarFocused = focused },
+                    onToggleShowAllApps = {},
+                    onOpenSettings = {},
+                    onOpenNetwork = {}
+                )
+                Box(modifier = Modifier.weight(1f)) {
+                    ListAppsContent(
+                        homeState = HomeLoadedFetchAppState(apps),
+                        allowInitialFocus = !isBarFocused,
+                        menuRowStyle = MenuRowStyle.FIRE_TV_BANNER,
+                        centered = false,
+                        onLaunchApp = { launchedPkg = it }
+                    )
+                }
+            }
         }
+
+        composeRule.waitUntil(timeoutMillis = 3_000) {
+            runCatching {
+                composeRule.onNode(focusableItemWithText("Disney+")).assertIsFocused()
+                true
+            }.getOrDefault(false)
+        }
+
+        composeRule.onRoot().performKeyInput { pressKey(Key.DirectionRight) }
+        composeRule.waitForIdle()
+        composeRule.onNode(focusableItemWithText("Spotify")).assertIsFocused()
+        assertEquals(null, launchedPkg)
+
+        composeRule.onRoot().performKeyInput { pressKey(Key.DirectionUp) }
+        composeRule.waitForIdle()
+        assertTrue(isBarFocused)
+        assertEquals(null, launchedPkg)
+
+        composeRule.onRoot().performKeyInput { pressKey(Key.DirectionDown) }
+        composeRule.waitForIdle()
+        composeRule.onRoot().performKeyInput { pressKey(Key.DirectionCenter) }
+        composeRule.waitForIdle()
+        assertTrue(launchedPkg != null)
     }
 
     @Test

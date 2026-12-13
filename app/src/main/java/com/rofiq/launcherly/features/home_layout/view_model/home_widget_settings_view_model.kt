@@ -22,8 +22,11 @@ class HomeWidgetSettingsViewModel @Inject constructor(
         service.setLauncherTheme(nextTheme)
         when (nextTheme) {
             LauncherThemeStyle.TIZEN_OS -> service.setMenuRowStyle(MenuRowStyle.TIZEN_SQUIRCLE)
+            LauncherThemeStyle.FIRE_TV -> service.setMenuRowStyle(MenuRowStyle.FIRE_TV_BANNER)
             LauncherThemeStyle.GLASSMORPHISM -> {
-                if (current.menuRowStyle == MenuRowStyle.TIZEN_SQUIRCLE) {
+                if (current.menuRowStyle == MenuRowStyle.TIZEN_SQUIRCLE ||
+                    current.menuRowStyle == MenuRowStyle.FIRE_TV_BANNER
+                ) {
                     service.setMenuRowStyle(MenuRowStyle.GLASS_RECT)
                 }
             }

@@ -4,7 +4,8 @@ import androidx.compose.runtime.Immutable
 
 enum class LauncherThemeStyle(val label: String, val subtitle: String) {
     GLASSMORPHISM("Glassmorphism", "Neutral frosted glass Android TV"),
-    TIZEN_OS("Tizen TV OS", "Samsung One UI TV rail & squircles");
+    TIZEN_OS("Tizen TV OS", "Samsung One UI TV rail & squircles"),
+    FIRE_TV("Fire TV", "Amazon Fire OS dark cinema UI");
 
     fun next(): LauncherThemeStyle = entries[(ordinal + 1) % entries.size]
 }
@@ -13,7 +14,8 @@ enum class ClockWidgetStyle(val label: String, val subtitle: String) {
     MINIMAL("Minimal", "Clean thin typography"),
     GLASS_CARD("Glass Card", "Frosted glass clock card"),
     BOLD_HERO("Bold Display", "Large editorial timepiece"),
-    COMPACT_PILL("Compact Pill", "Single-line frosted badge");
+    COMPACT_PILL("Compact Pill", "Single-line frosted badge"),
+    AMBIENT_ACCENT("Ambient Bar", "Vertical glow bar & tabular time");
 
     fun next(): ClockWidgetStyle = entries[(ordinal + 1) % entries.size]
 }
@@ -41,7 +43,8 @@ enum class MenuRowStyle(val label: String, val subtitle: String) {
     ROUNDED_CARDS("Rounded Cards", "Soft 16dp frosted glass cards"),
     FLOATING_DOCK("Floating Dock", "Compact frosted pill dock"),
     MINIMAL_ICONS("Minimal Icons", "Borderless floating icons"),
-    TIZEN_SQUIRCLE("Tizen Squircle", "One UI squircle tiles with embo rim");
+    TIZEN_SQUIRCLE("Tizen Squircle", "One UI squircle tiles with embo rim"),
+    FIRE_TV_BANNER("Fire TV Tiles", "Wide 16:9 full-bleed cinema tiles");
 
     fun next(): MenuRowStyle = entries[(ordinal + 1) % entries.size]
 }

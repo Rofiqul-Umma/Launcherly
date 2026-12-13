@@ -32,7 +32,10 @@ class HomeWidgetSettingsTest {
         assertCycleWraps(ClockWidgetPosition.entries) { it.next() }
         assertCycleWraps(MenuRowStyle.entries) { it.next() }
         assertCycleWraps(MenuRowPosition.entries) { it.next() }
+        assertTrue(LauncherThemeStyle.entries.contains(LauncherThemeStyle.FIRE_TV))
+        assertTrue(ClockWidgetStyle.entries.contains(ClockWidgetStyle.AMBIENT_ACCENT))
         assertTrue(MenuRowStyle.entries.contains(MenuRowStyle.TIZEN_SQUIRCLE))
+        assertTrue(MenuRowStyle.entries.contains(MenuRowStyle.FIRE_TV_BANNER))
     }
 
     private fun <T> assertCycleWraps(entries: List<T>, next: (T) -> T) {

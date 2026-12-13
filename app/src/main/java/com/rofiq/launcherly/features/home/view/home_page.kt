@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -70,6 +71,7 @@ import com.rofiq.launcherly.features.device_manager.view_model.DeviceManagerView
 import com.rofiq.launcherly.features.fetch_date_time.view_model.FetchDateTimeLoading
 import com.rofiq.launcherly.features.fetch_date_time.view_model.FetchDateTimeSuccess
 import com.rofiq.launcherly.features.fetch_date_time.view_model.FetchDateTimeViewModel
+import com.rofiq.launcherly.features.home.view.component.FireTvHomeOverlay
 import com.rofiq.launcherly.features.home.view.component.ListApps
 import com.rofiq.launcherly.features.home.view.component.TizenHomeOverlay
 import com.rofiq.launcherly.features.home.view_model.HomeEmptyFetchAppsState
@@ -161,12 +163,10 @@ fun HomePage(
     val wifiFocused = remember { mutableStateOf(false) }
     val settingsFocused = remember { mutableStateOf(false) }
     val showAllAppsFocus = remember { mutableStateOf(false) }
-    val tizenAllAppsFocus = remember { mutableStateOf(false) }
 
     val isTopBarFocused = showAllAppsFocus.value ||
         settingsFocused.value ||
-        wifiFocused.value ||
-        tizenAllAppsFocus.value
+        wifiFocused.value
 
     // When favorites/all apps are empty or failed, move focus to the top-bar toggle
     // so the user isn't stranded with no focused node on the TV screen.
@@ -275,36 +275,66 @@ fun HomePage(
                 )
             }
 
-            if (widgetSettings.launcherTheme == LauncherThemeStyle.TIZEN_OS) {
-                TizenHomeOverlay(
-                    homeVM = homeVM,
-                    widgetSettings = widgetSettings,
-                    showAllApps = showAllApps,
-                    isConnected = checkInternetState is CheckInternetIsConnected,
-                    isRailFocused = isTopBarFocused,
-                    favoritesFocusRequester = showAllAppFocusRequester,
-                    onRailFocusChanged = { index, focused ->
-                        when (index) {
-                            0 -> showAllAppsFocus.value = focused
-                            1 -> tizenAllAppsFocus.value = focused
-                            2 -> settingsFocused.value = focused
-                            3 -> wifiFocused.value = focused
+            when (widgetSettings.launcherTheme) {
+                LauncherThemeStyle.TIZEN_OS -> {
+                    TizenHomeOverlay(
+                        homeVM = homeVM,
+                        widgetSettings = widgetSettings,
+                        showAllApps = showAllApps,
+                        isConnected = checkInternetState is CheckInternetIsConnected,
+                        isRailFocused = isTopBarFocused,
+                        toggleAppsFocusRequester = showAllAppFocusRequester,
+                        onRailFocusChanged = { index, focused ->
+                            when (index) {
+                                0 -> showAllAppsFocus.value = focused
+                                1 -> settingsFocused.value = focused
+                                2 -> wifiFocused.value = focused
+                            }
+                        },
+                        onToggleShowAllApps = { homeVM.toggleShowAllApps() },
+                        onOpenSettings = { navController.navigate("guided_settings") },
+                        onOpenNetwork = { deviceManagerVM.openNetworkSettings() },
+                        clockWidget = { hAlign ->
+                            ClockAndDateSection(
+                                dateTimeVM = dateTimeVM,
+                                clockSettingsVM = clockSettingsVM,
+                                widgetSettings = widgetSettings,
+                                horizontalAlignment = hAlign
+                            )
                         }
-                    },
-                    onSelectFavorites = { homeVM.setShowAllApps(false) },
-                    onSelectAllApps = { homeVM.setShowAllApps(true) },
-                    onOpenSettings = { navController.navigate("guided_settings") },
-                    onOpenNetwork = { deviceManagerVM.openNetworkSettings() },
-                    clockWidget = { hAlign ->
-                        ClockAndDateSection(
-                            dateTimeVM = dateTimeVM,
-                            clockSettingsVM = clockSettingsVM,
-                            widgetSettings = widgetSettings,
-                            horizontalAlignment = hAlign
-                        )
-                    }
-                )
-            } else {
+                    )
+                }
+
+                LauncherThemeStyle.FIRE_TV -> {
+                    FireTvHomeOverlay(
+                        homeVM = homeVM,
+                        widgetSettings = widgetSettings,
+                        showAllApps = showAllApps,
+                        isConnected = checkInternetState is CheckInternetIsConnected,
+                        isBarFocused = isTopBarFocused,
+                        toggleAppsFocusRequester = showAllAppFocusRequester,
+                        onBarFocusChanged = { index, focused ->
+                            when (index) {
+                                0 -> showAllAppsFocus.value = focused
+                                1 -> settingsFocused.value = focused
+                                2 -> wifiFocused.value = focused
+                            }
+                        },
+                        onToggleShowAllApps = { homeVM.toggleShowAllApps() },
+                        onOpenSettings = { navController.navigate("guided_settings") },
+                        onOpenNetwork = { deviceManagerVM.openNetworkSettings() },
+                        clockWidget = { hAlign ->
+                            ClockAndDateSection(
+                                dateTimeVM = dateTimeVM,
+                                clockSettingsVM = clockSettingsVM,
+                                widgetSettings = widgetSettings,
+                                horizontalAlignment = hAlign
+                            )
+                        }
+                    )
+                }
+
+                LauncherThemeStyle.GLASSMORPHISM -> {
                 val horizontalSafeInset = 48.dp
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -495,6 +525,7 @@ fun HomePage(
                         }
                     }
                 }
+                }
             }
         }
     }
@@ -519,6 +550,11 @@ private fun ClockAndDateSection(
             val timeText = state.dateTime.time
             val dateText = state.dateTime.date
             val dateStyle = widgetSettings.dateWidgetStyle
+            val accentColor = when (widgetSettings.launcherTheme) {
+                LauncherThemeStyle.FIRE_TV -> Color.White.copy(alpha = 0.75f)
+                LauncherThemeStyle.TIZEN_OS -> Color(0xFFFFFFFF)
+                LauncherThemeStyle.GLASSMORPHISM -> Color(0xFF93C5FD)
+            }
 
             val timeTextStyle: TextStyle = when (widgetSettings.clockWidgetStyle) {
                 ClockWidgetStyle.MINIMAL -> TVTypography.HeaderLarge.copy(
@@ -547,42 +583,73 @@ private fun ClockAndDateSection(
                     fontSize = 22.sp,
                     fontWeight = FontWeight.Medium
                 )
+
+                ClockWidgetStyle.AMBIENT_ACCENT -> TVTypography.HeaderLarge.copy(
+                    color = TVColors.OnSurface,
+                    fontSize = 48.sp,
+                    fontWeight = FontWeight.Medium,
+                    letterSpacing = (-1.0).sp,
+                    fontFeatureSettings = "tnum"
+                )
             }
 
-            when (widgetSettings.clockWidgetStyle) {
-                ClockWidgetStyle.COMPACT_PILL -> {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        modifier = Modifier
-                            .neutralGlassSurface(CircleShape)
-                            .padding(horizontal = 18.dp, vertical = 10.dp)
-                    ) {
-                        Text(text = timeText, style = timeTextStyle)
-                        if (dateStyle != DateWidgetStyle.HIDDEN) {
-                            Text(
-                                text = "·",
-                                color = Color.White.copy(alpha = 0.45f),
-                                fontSize = 16.sp
-                            )
-                            Text(
-                                text = dateText,
-                                style = TVTypography.BodyLarge.copy(
-                                    color = TVColors.OnSurfaceVariant,
-                                    fontSize = 14.sp
+            Box(modifier = Modifier.testTag("home_clock_widget")) {
+                when (widgetSettings.clockWidgetStyle) {
+                    ClockWidgetStyle.COMPACT_PILL -> {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            modifier = Modifier
+                                .neutralGlassSurface(CircleShape)
+                                .padding(horizontal = 18.dp, vertical = 10.dp)
+                        ) {
+                            Text(text = timeText, style = timeTextStyle)
+                            if (dateStyle != DateWidgetStyle.HIDDEN) {
+                                Text(
+                                    text = "·",
+                                    color = Color.White.copy(alpha = 0.45f),
+                                    fontSize = 16.sp
                                 )
+                                Text(
+                                    text = dateText,
+                                    style = TVTypography.BodyLarge.copy(
+                                        color = TVColors.OnSurfaceVariant,
+                                        fontSize = 14.sp
+                                    )
+                                )
+                            }
+                        }
+                    }
+
+                    ClockWidgetStyle.GLASS_CARD -> {
+                        Column(
+                            horizontalAlignment = horizontalAlignment,
+                            modifier = Modifier
+                                .neutralGlassSurface(RoundedCornerShape(18.dp))
+                                .padding(horizontal = 22.dp, vertical = 14.dp)
+                        ) {
+                            ClockTimeAndDateContent(
+                                timeText = timeText,
+                                dateText = dateText,
+                                timeTextStyle = timeTextStyle,
+                                dateStyle = dateStyle,
+                                horizontalAlignment = horizontalAlignment
                             )
                         }
                     }
-                }
 
-                ClockWidgetStyle.GLASS_CARD -> {
-                    Column(
-                        horizontalAlignment = horizontalAlignment,
-                        modifier = Modifier
-                            .neutralGlassSurface(RoundedCornerShape(18.dp))
-                            .padding(horizontal = 22.dp, vertical = 14.dp)
-                    ) {
+                    ClockWidgetStyle.AMBIENT_ACCENT -> {
+                        AmbientAccentClockWidget(
+                            timeText = timeText,
+                            dateText = dateText,
+                            timeTextStyle = timeTextStyle,
+                            dateStyle = dateStyle,
+                            accentColor = accentColor,
+                            horizontalAlignment = horizontalAlignment
+                        )
+                    }
+
+                    ClockWidgetStyle.MINIMAL, ClockWidgetStyle.BOLD_HERO -> {
                         ClockTimeAndDateContent(
                             timeText = timeText,
                             dateText = dateText,
@@ -591,16 +658,6 @@ private fun ClockAndDateSection(
                             horizontalAlignment = horizontalAlignment
                         )
                     }
-                }
-
-                ClockWidgetStyle.MINIMAL, ClockWidgetStyle.BOLD_HERO -> {
-                    ClockTimeAndDateContent(
-                        timeText = timeText,
-                        dateText = dateText,
-                        timeTextStyle = timeTextStyle,
-                        dateStyle = dateStyle,
-                        horizontalAlignment = horizontalAlignment
-                    )
                 }
             }
         }
@@ -648,6 +705,100 @@ private fun ClockTimeAndDateContent(
                     Box(
                         modifier = Modifier
                             .padding(top = 6.dp)
+                            .neutralGlassSurface(CircleShape)
+                            .padding(horizontal = 12.dp, vertical = 4.dp)
+                    ) {
+                        Text(
+                            text = dateText,
+                            style = TVTypography.BodySmall.copy(
+                                color = Color.White.copy(alpha = 0.90f),
+                                fontSize = 13.sp
+                            )
+                        )
+                    }
+                }
+
+                DateWidgetStyle.INLINE, DateWidgetStyle.HIDDEN -> {}
+            }
+        }
+    }
+}
+
+@Composable
+private fun AmbientAccentClockWidget(
+    timeText: String,
+    dateText: String,
+    timeTextStyle: TextStyle,
+    dateStyle: DateWidgetStyle,
+    accentColor: Color,
+    horizontalAlignment: Alignment.Horizontal,
+) {
+    val spaceSplit = remember(timeText) {
+        val parts = timeText.trim().split(" ", limit = 2)
+        parts.firstOrNull().orEmpty() to parts.getOrNull(1).orEmpty()
+    }
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        Box(
+            modifier = Modifier
+                .width(2.5.dp)
+                .height(48.dp)
+                .background(
+                    brush = Brush.verticalGradient(
+                        colors = listOf(
+                            accentColor.copy(alpha = 0.95f),
+                            accentColor.copy(alpha = 0.30f)
+                        )
+                    ),
+                    shape = CircleShape
+                )
+        )
+        Column(horizontalAlignment = horizontalAlignment) {
+            Row(
+                verticalAlignment = Alignment.Top,
+                horizontalArrangement = Arrangement.spacedBy(6.dp)
+            ) {
+                Text(text = spaceSplit.first, style = timeTextStyle)
+                if (spaceSplit.second.isNotEmpty()) {
+                    Text(
+                        text = spaceSplit.second,
+                        style = TVTypography.BodySmall.copy(
+                            color = Color.White.copy(alpha = 0.68f),
+                            fontSize = 13.sp,
+                            fontWeight = FontWeight.Medium,
+                            letterSpacing = 0.6.sp
+                        ),
+                        modifier = Modifier.padding(top = 10.dp)
+                    )
+                }
+                if (dateStyle == DateWidgetStyle.INLINE) {
+                    Text(
+                        text = "·  $dateText",
+                        style = TVTypography.BodyLarge.copy(
+                            color = TVColors.OnSurfaceVariant,
+                            fontSize = 14.sp
+                        ),
+                        modifier = Modifier.padding(start = 6.dp, top = 7.dp)
+                    )
+                }
+            }
+            when (dateStyle) {
+                DateWidgetStyle.SUBTITLE -> {
+                    Text(
+                        text = dateText,
+                        style = TVTypography.BodyLarge.copy(
+                            color = TVColors.OnSurfaceVariant,
+                            fontSize = 14.sp
+                        )
+                    )
+                }
+
+                DateWidgetStyle.GLASS_CHIP -> {
+                    Box(
+                        modifier = Modifier
+                            .padding(top = 4.dp)
                             .neutralGlassSurface(CircleShape)
                             .padding(horizontal = 12.dp, vertical = 4.dp)
                     ) {
