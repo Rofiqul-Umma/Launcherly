@@ -86,8 +86,8 @@ fun TvChannelsHintPill(
         Text(
             text = "↓ Channels",
             style = TVTypography.BodySmall.copy(
-                color = Color.White.copy(alpha = 0.80f),
-                fontSize = 12.sp,
+                color = Color.White.copy(alpha = 0.86f),
+                fontSize = 13.sp,
                 fontWeight = FontWeight.Medium,
                 letterSpacing = 0.3.sp
             )
@@ -182,7 +182,7 @@ fun TvChannelRowSection(
                     text = channel.appName.uppercase(),
                     style = TVTypography.BodySmall.copy(
                         color = Color.White.copy(alpha = 0.88f),
-                        fontSize = 11.sp,
+                        fontSize = 12.sp,
                         fontWeight = FontWeight.SemiBold,
                         letterSpacing = 0.6.sp
                     ),
@@ -382,8 +382,8 @@ fun TvChannelProgramCard(
             Text(
                 text = program.description,
                 style = TVTypography.BodySmall.copy(
-                    color = TVColors.OnSurfaceVariant.copy(alpha = if (isFocused) 0.90f else 0.70f),
-                    fontSize = 11.sp
+                    color = TVColors.OnSurfaceVariant.copy(alpha = if (isFocused) 0.92f else 0.75f),
+                    fontSize = 12.5.sp
                 ),
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis

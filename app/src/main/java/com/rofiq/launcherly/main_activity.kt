@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
-import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.ui.ExperimentalComposeUiApi
@@ -22,9 +21,7 @@ import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
 import androidx.navigation.compose.rememberNavController
 import com.rofiq.launcherly.common.color.TVColors
-import com.rofiq.launcherly.common.text_style.LocalTvTypography
-import com.rofiq.launcherly.common.text_style.materialTypographyForTheme
-import com.rofiq.launcherly.common.text_style.tvTypographyTokensForTheme
+import com.rofiq.launcherly.common.text_style.ProvideTvTypography
 import com.rofiq.launcherly.features.app_change_receiver.receiver.AppChangeReceiver
 import com.rofiq.launcherly.features.auth.view.LoginPage
 import com.rofiq.launcherly.features.background_settings.view.BackgroundSettingsStep
@@ -78,13 +75,8 @@ class MainActivity : ComponentActivity() {
         setContent {
             val widgetSettings by homeWidgetSettingsVM.settings.collectAsState()
             @OptIn(ExperimentalComposeUiApi::class)
-            CompositionLocalProvider(
-                LocalTvTypography provides tvTypographyTokensForTheme(widgetSettings.launcherTheme)
-            ) {
-                MaterialTheme(
-                    colorScheme = appColorScheme,
-                    typography = materialTypographyForTheme(widgetSettings.launcherTheme)
-                ) {
+            MaterialTheme(colorScheme = appColorScheme) {
+                ProvideTvTypography(themeStyle = widgetSettings.launcherTheme) {
                     val navController = rememberNavController()
                     Box(
                         modifier = Modifier
@@ -117,30 +109,35 @@ class MainActivity : ComponentActivity() {
                             composable("background_settings") {
                                 BackgroundSettingsStep(
                                     navController = navController,
-                                    backgroundVM = backgroundVM
+                                    backgroundVM = backgroundVM,
+                                    homeWidgetSettingsVM = homeWidgetSettingsVM
                                 )
                             }
                             composable("local_file_picker") {
                                 TVFilePicker(
                                     navController = navController,
-                                    backgroundVM = backgroundVM
+                                    backgroundVM = backgroundVM,
+                                    homeWidgetSettingsVM = homeWidgetSettingsVM
                                 )
                             }
                             composable("favorite_apps_settings") {
                                 FavoriteAppsSettingsPage(
-                                    navController = navController
+                                    navController = navController,
+                                    homeWidgetSettingsVM = homeWidgetSettingsVM
                                 )
                             }
                             composable("home_widget_settings") {
                                 HomeWidgetSettingsPage(
                                     homeWidgetSettingsVM = homeWidgetSettingsVM,
+                                    clockSettingsVM = clockSettingsVM,
                                     navController = navController
                                 )
                             }
                             composable("tv_channels_settings") {
                                 TvChannelsSettingsPage(
                                     navController = navController,
-                                    tvChannelsVM = tvChannelsVM
+                                    tvChannelsVM = tvChannelsVM,
+                                    homeWidgetSettingsVM = homeWidgetSettingsVM
                                 )
                             }
                         }

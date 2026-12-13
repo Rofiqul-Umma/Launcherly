@@ -71,8 +71,8 @@ object AppModule {
 
     @Provides
     @Singleton
-    fun provideAuthGateway(auth: FirebaseAuth): AuthGateway {
-        return FirebaseAuthService(auth)
+    fun provideAuthGateway(auth: FirebaseAuth, sharedPrefs: SharedPrefsHelper): AuthGateway {
+        return FirebaseAuthService(auth, sharedPrefs)
     }
 
     @Provides

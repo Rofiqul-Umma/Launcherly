@@ -18,8 +18,16 @@ class ClockSettingsViewModel @Inject constructor(
         clockSettingsService.setClockStyle(settings.value.clockStyle.next())
     }
 
+    fun previousClockStyle() {
+        clockSettingsService.setClockStyle(settings.value.clockStyle.prev())
+    }
+
     fun cycleDateStyle() {
         clockSettingsService.setDateStyle(settings.value.dateStyle.next())
+    }
+
+    fun previousDateStyle() {
+        clockSettingsService.setDateStyle(settings.value.dateStyle.prev())
     }
 
     fun toggleHideDateTime() {

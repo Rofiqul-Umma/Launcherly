@@ -58,6 +58,7 @@ import com.rofiq.launcherly.common.widgets.CardNotification
 import com.rofiq.launcherly.common.widgets.FocusTileProgressIndicator
 import com.rofiq.launcherly.features.auth.service.GoogleCredentialHelper
 import com.rofiq.launcherly.features.auth.view_model.AuthAuthenticated
+import com.rofiq.launcherly.features.auth.view_model.AuthGuest
 import com.rofiq.launcherly.features.auth.view_model.AuthLoading
 import com.rofiq.launcherly.features.auth.view_model.AuthState
 import com.rofiq.launcherly.features.auth.view_model.AuthUnauthenticated
@@ -75,7 +76,7 @@ fun LoginPage(
     var isCredentialBusy by remember { mutableStateOf(false) }
 
     LaunchedEffect(authState) {
-        if (authState is AuthAuthenticated) {
+        if (authState is AuthAuthenticated || authState is AuthGuest) {
             navController.navigate("home") {
                 popUpTo("login") { inclusive = true }
             }
@@ -107,9 +108,18 @@ fun LoginPage(
                 .testTag("login_screen")
         ) {
             SplitHeroLogin(
-                authState = authState,
                 isLoading = isLoading,
-                onSignInClick = onSignInClick
+                onSignInClick = onSignInClick,
+                onContinueAsGuest = {
+                    if (!isLoading) authVM.continueAsGuest()
+                }
+            )
+
+            AuthErrorNotificationSlot(
+                authState = authState,
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(horizontal = 48.dp, vertical = 28.dp)
             )
         }
     }
@@ -117,9 +127,9 @@ fun LoginPage(
 
 @Composable
 private fun SplitHeroLogin(
-    authState: AuthState,
     isLoading: Boolean,
     onSignInClick: () -> Unit,
+    onContinueAsGuest: () -> Unit,
 ) {
     val background = colorResource(R.color.launcherly_auth_background)
     Row(
@@ -188,17 +198,23 @@ private fun SplitHeroLogin(
                 modifier = Modifier.fillMaxWidth()
             )
 
+            Spacer(modifier = Modifier.height(14.dp))
+
+            GuestContinuePillButton(
+                enabled = !isLoading,
+                onConfirm = onContinueAsGuest,
+                modifier = Modifier.fillMaxWidth()
+            )
+
             Spacer(modifier = Modifier.height(16.dp))
 
             Text(
-                text = "Uses the Google account on this TV",
+                text = "Uses the Google account on this TV, or continue offline as guest",
                 style = TVTypography.BodySmall.copy(
                     color = TVColors.OnSurfaceSecondary,
                     fontSize = 13.sp
                 )
             )
-
-            AuthErrorNotificationSlot(authState = authState)
         }
     }
 }
@@ -221,7 +237,7 @@ private fun GoogleSignInPillButton(
     }
 
     val scaleState = animateFloatAsState(
-        targetValue = if (isFocused) 1.05f else 1f,
+        targetValue = if (isFocused) 1.04f else 1f,
         animationSpec = spring(
             dampingRatio = Spring.DampingRatioNoBouncy,
             stiffness = Spring.StiffnessMediumLow
@@ -229,62 +245,127 @@ private fun GoogleSignInPillButton(
         label = "GoogleSignInButtonScale"
     )
 
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.Center,
+    // Outer halo ring with a 3dp gap makes focus unmistakable around the solid white pill.
+    Box(
         modifier = modifier
-            .height(54.dp)
-            .testTag("google_sign_in_button")
             .graphicsLayer {
                 val s = scaleState.value
                 scaleX = s
                 scaleY = s
             }
-            .focusRequester(buttonFocusRequester)
-            .onFocusChanged { isFocused = it.isFocused }
-            .onTvConfirm(enabled = !isLoading, onConfirm = onConfirm)
-            .focusable()
-            .clip(CircleShape)
-            .background(Color.White, CircleShape)
-            .border(
-                width = if (isFocused) 2.dp else 1.dp,
-                color = if (isFocused) Color.White else Color.White.copy(alpha = 0.35f),
-                shape = CircleShape
+            .then(
+                if (isFocused) {
+                    Modifier.border(2.5.dp, Color(0xFFC8F761), CircleShape)
+                } else {
+                    Modifier.border(1.dp, Color.Transparent, CircleShape)
+                }
             )
-            .padding(horizontal = 24.dp)
+            .padding(3.dp)
     ) {
-        if (isLoading) {
-            FocusTileProgressIndicator(color = Color(0xFF456117))
-            Spacer(modifier = Modifier.width(12.dp))
-            Text(
-                text = "Signing in...",
-                style = TVTypography.BodyLarge.copy(
-                    color = contentColor,
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 15.sp
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(54.dp)
+                .testTag("google_sign_in_button")
+                .focusRequester(buttonFocusRequester)
+                .onFocusChanged { isFocused = it.isFocused }
+                .onTvConfirm(enabled = !isLoading, onConfirm = onConfirm)
+                .focusable()
+                .clip(CircleShape)
+                .background(Color.White, CircleShape)
+                .padding(horizontal = 24.dp)
+        ) {
+            if (isLoading) {
+                FocusTileProgressIndicator(color = Color(0xFF456117))
+                Spacer(modifier = Modifier.width(12.dp))
+                Text(
+                    text = "Signing in...",
+                    style = TVTypography.BodyLarge.copy(
+                        color = contentColor,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 15.sp
+                    )
                 )
-            )
-        } else {
-            Image(
-                painter = painterResource(id = R.drawable.ic_google_g),
-                contentDescription = "Google",
-                modifier = Modifier.size(22.dp)
-            )
-            Spacer(modifier = Modifier.width(12.dp))
-            Text(
-                text = "Sign in with Google",
-                style = TVTypography.BodyLarge.copy(
-                    color = contentColor,
-                    fontWeight = FontWeight.SemiBold,
-                    fontSize = 15.sp
+            } else {
+                Image(
+                    painter = painterResource(id = R.drawable.ic_google_g),
+                    contentDescription = "Google",
+                    modifier = Modifier.size(22.dp)
                 )
-            )
+                Spacer(modifier = Modifier.width(12.dp))
+                Text(
+                    text = "Sign in with Google",
+                    style = TVTypography.BodyLarge.copy(
+                        color = contentColor,
+                        fontWeight = FontWeight.SemiBold,
+                        fontSize = 15.sp
+                    )
+                )
+            }
         }
     }
 }
 
 @Composable
-private fun AuthErrorNotificationSlot(authState: AuthState) {
+private fun GuestContinuePillButton(
+    enabled: Boolean,
+    onConfirm: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    var isFocused by remember { mutableStateOf(false) }
+    val scaleState = animateFloatAsState(
+        targetValue = if (isFocused) 1.04f else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessMediumLow
+        ),
+        label = "GuestContinueScale"
+    )
+
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.Center,
+        modifier = modifier
+            .height(48.dp)
+            .testTag("guest_sign_in_button")
+            .graphicsLayer {
+                val s = scaleState.value
+                scaleX = s
+                scaleY = s
+            }
+            .onFocusChanged { isFocused = it.isFocused }
+            .onTvConfirm(enabled = enabled, onConfirm = onConfirm)
+            .focusable()
+            .clip(CircleShape)
+            .background(
+                color = if (isFocused) Color.White.copy(alpha = 0.16f) else Color.White.copy(alpha = 0.06f),
+                shape = CircleShape
+            )
+            .border(
+                width = if (isFocused) 2.dp else 1.dp,
+                color = if (isFocused) Color.White else Color.White.copy(alpha = 0.22f),
+                shape = CircleShape
+            )
+            .padding(horizontal = 24.dp)
+    ) {
+        Text(
+            text = "Continue without signing in",
+            style = TVTypography.BodyLarge.copy(
+                color = if (isFocused) Color.White else TVColors.OnSurfaceVariant,
+                fontWeight = FontWeight.Medium,
+                fontSize = 14.sp
+            )
+        )
+    }
+}
+
+@Composable
+private fun AuthErrorNotificationSlot(
+    authState: AuthState,
+    modifier: Modifier = Modifier,
+) {
     val unauthenticated = authState as? AuthUnauthenticated ?: return
     if (unauthenticated.message == AuthViewModel.INITIAL_SIGN_IN_PROMPT ||
         unauthenticated.message == "Signed out"
@@ -292,10 +373,11 @@ private fun AuthErrorNotificationSlot(authState: AuthState) {
         return
     }
 
-    Spacer(modifier = Modifier.height(20.dp))
     CardNotification(
         message = unauthenticated.message,
         icon = Icons.Default.Error,
-        eventId = unauthenticated.eventId
+        eventId = unauthenticated.eventId,
+        iconContentDescription = "Sign-in error",
+        modifier = modifier
     )
 }

@@ -1,5 +1,6 @@
 package com.rofiq.launcherly.common.text_style
 
+import androidx.annotation.FontRes
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Typography
 import androidx.compose.runtime.Composable
@@ -17,12 +18,8 @@ import androidx.compose.ui.unit.sp
 import com.rofiq.launcherly.R
 import com.rofiq.launcherly.features.home_layout.model.LauncherThemeStyle
 
-val RobotoFontFamily: FontFamily = FontFamily(
-    Font(R.font.roboto_regular),
-)
-
 @OptIn(ExperimentalTextApi::class)
-val OneUiSansFontFamily: FontFamily = FontFamily(
+private fun buildVariableWeightFontFamily(@FontRes resId: Int): FontFamily = FontFamily(
     listOf(
         FontWeight.Thin,
         FontWeight.ExtraLight,
@@ -35,12 +32,16 @@ val OneUiSansFontFamily: FontFamily = FontFamily(
         FontWeight.Black,
     ).map { weight ->
         Font(
-            resId = R.font.one_ui_sans_vf,
+            resId = resId,
             weight = weight,
             variationSettings = FontVariation.Settings(FontVariation.weight(weight.weight)),
         )
     },
 )
+
+val GoogleSansFlexFontFamily: FontFamily = buildVariableWeightFontFamily(R.font.google_sans_flex_vf)
+
+val OneUiSansFontFamily: FontFamily = buildVariableWeightFontFamily(R.font.one_ui_sans_vf)
 
 @Immutable
 data class TvTypographyTokens(
@@ -98,55 +99,55 @@ private fun buildMaterialTypography(fontFamily: FontFamily): Typography {
     )
 }
 
-private val RobotoTypographyTokens = buildTvTypographyTokens(RobotoFontFamily)
+private val GoogleSansFlexTypographyTokens = buildTvTypographyTokens(GoogleSansFlexFontFamily)
 private val OneUiSansTypographyTokens = buildTvTypographyTokens(OneUiSansFontFamily)
 private val FireTvTypographyTokens = TvTypographyTokens(
     headerLarge = TextStyle(
-        fontFamily = RobotoFontFamily,
+        fontFamily = GoogleSansFlexFontFamily,
         fontSize = 28.sp,
         fontWeight = FontWeight.SemiBold,
         letterSpacing = (-0.4).sp,
     ),
     bodyLarge = TextStyle(
-        fontFamily = RobotoFontFamily,
+        fontFamily = GoogleSansFlexFontFamily,
         fontSize = 16.sp,
         fontWeight = FontWeight.Medium,
         letterSpacing = 0.1.sp,
     ),
     bodyRegular = TextStyle(
-        fontFamily = RobotoFontFamily,
+        fontFamily = GoogleSansFlexFontFamily,
         fontSize = 14.sp,
         fontWeight = FontWeight.Normal,
         letterSpacing = 0.15.sp,
     ),
     bodySmall = TextStyle(
-        fontFamily = RobotoFontFamily,
+        fontFamily = GoogleSansFlexFontFamily,
         fontSize = 12.sp,
         fontWeight = FontWeight.Medium,
         letterSpacing = 0.2.sp,
     ),
 )
 
-private val RobotoMaterialTypography = buildMaterialTypography(RobotoFontFamily)
+private val GoogleSansFlexMaterialTypography = buildMaterialTypography(GoogleSansFlexFontFamily)
 private val OneUiSansMaterialTypography = buildMaterialTypography(OneUiSansFontFamily)
 
 fun tvFontFamilyForTheme(themeStyle: LauncherThemeStyle): FontFamily = when (themeStyle) {
     LauncherThemeStyle.TIZEN_OS -> OneUiSansFontFamily
-    LauncherThemeStyle.GLASSMORPHISM, LauncherThemeStyle.FIRE_TV -> RobotoFontFamily
+    LauncherThemeStyle.GLASSMORPHISM, LauncherThemeStyle.FIRE_TV -> GoogleSansFlexFontFamily
 }
 
 fun tvTypographyTokensForTheme(themeStyle: LauncherThemeStyle): TvTypographyTokens = when (themeStyle) {
     LauncherThemeStyle.TIZEN_OS -> OneUiSansTypographyTokens
     LauncherThemeStyle.FIRE_TV -> FireTvTypographyTokens
-    LauncherThemeStyle.GLASSMORPHISM -> RobotoTypographyTokens
+    LauncherThemeStyle.GLASSMORPHISM -> GoogleSansFlexTypographyTokens
 }
 
 fun materialTypographyForTheme(themeStyle: LauncherThemeStyle): Typography = when (themeStyle) {
     LauncherThemeStyle.TIZEN_OS -> OneUiSansMaterialTypography
-    LauncherThemeStyle.GLASSMORPHISM, LauncherThemeStyle.FIRE_TV -> RobotoMaterialTypography
+    LauncherThemeStyle.GLASSMORPHISM, LauncherThemeStyle.FIRE_TV -> GoogleSansFlexMaterialTypography
 }
 
-val LocalTvTypography = staticCompositionLocalOf { RobotoTypographyTokens }
+val LocalTvTypography = staticCompositionLocalOf { GoogleSansFlexTypographyTokens }
 
 object TVTypography {
     val HeaderLarge: TextStyle

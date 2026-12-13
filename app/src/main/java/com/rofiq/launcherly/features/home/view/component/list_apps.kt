@@ -5,11 +5,14 @@ import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -19,6 +22,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -197,6 +201,10 @@ fun ListApps(
     endContentPadding: Dp = 14.dp,
     firstItemFocusRequester: FocusRequester? = null,
     loadingColor: Color = TVColors.AccentBlue,
+    showAllApps: Boolean = false,
+    onOpenFavoritesSettings: (() -> Unit)? = null,
+    onSwitchToAllApps: (() -> Unit)? = null,
+    onRetry: (() -> Unit)? = null,
 ) {
     val homeState by homeVM.homeState.collectAsState()
     val launchAppState by launchAppVM.launchAppState.collectAsState()
@@ -217,6 +225,10 @@ fun ListApps(
         firstItemFocusRequester = firstItemFocusRequester,
         loadingColor = loadingColor,
         launchingPackageName = (launchAppState as? LaunchAppLoading)?.packageName,
+        showAllApps = showAllApps,
+        onOpenFavoritesSettings = onOpenFavoritesSettings,
+        onSwitchToAllApps = onSwitchToAllApps,
+        onRetry = onRetry,
         onLaunchApp = { packageName ->
             if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
                 launchAppVM.launchApp(packageName)
@@ -237,6 +249,10 @@ fun ListAppsContent(
     firstItemFocusRequester: FocusRequester? = null,
     loadingColor: Color = TVColors.AccentBlue,
     launchingPackageName: String? = null,
+    showAllApps: Boolean = false,
+    onOpenFavoritesSettings: (() -> Unit)? = null,
+    onSwitchToAllApps: (() -> Unit)? = null,
+    onRetry: (() -> Unit)? = null,
     onLaunchApp: (String) -> Unit,
 ) {
     val firstAppFocusRequester = remember(firstItemFocusRequester) {
@@ -363,27 +379,105 @@ fun ListAppsContent(
             }
 
             is HomeErrorFetchAppsState -> {
-                Text(
-                    text = homeState.message,
-                    style = TVTypography.BodyLarge.copy(
-                        color = TVColors.OnSurface,
-                        textAlign = TextAlign.Center
-                    ),
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
                     modifier = Modifier.padding(16.dp)
-                )
+                ) {
+                    Text(
+                        text = homeState.message,
+                        style = TVTypography.BodyLarge.copy(
+                            color = TVColors.OnSurface,
+                            textAlign = TextAlign.Center
+                        )
+                    )
+                    if (onRetry != null) {
+                        DockActionPill(label = "Retry", onClick = onRetry)
+                    }
+                }
             }
 
             is HomeEmptyFetchAppsState -> {
-                Text(
-                    text = "No apps found",
-                    style = TVTypography.BodyLarge.copy(
-                        color = TVColors.OnSurface,
-                        textAlign = TextAlign.Center
-                    ),
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
                     modifier = Modifier.padding(16.dp)
-                )
+                ) {
+                    Text(
+                        text = if (showAllApps) "No apps found" else "No favorite apps selected yet",
+                        style = TVTypography.BodyLarge.copy(
+                            color = TVColors.OnSurface,
+                            textAlign = TextAlign.Center
+                        )
+                    )
+                    if (!showAllApps && (onOpenFavoritesSettings != null || onSwitchToAllApps != null)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            if (onOpenFavoritesSettings != null) {
+                                DockActionPill(
+                                    label = "Pick Favorite Apps",
+                                    onClick = onOpenFavoritesSettings
+                                )
+                            }
+                            if (onSwitchToAllApps != null) {
+                                DockActionPill(
+                                    label = "Show All Apps",
+                                    onClick = onSwitchToAllApps
+                                )
+                            }
+                        }
+                    }
+                }
             }
         }
+    }
+}
+
+@Composable
+private fun DockActionPill(
+    label: String,
+    onClick: () -> Unit,
+) {
+    var isFocused by remember { mutableStateOf(false) }
+    val scaleState = animateFloatAsState(
+        targetValue = if (isFocused) 1.05f else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessMediumLow
+        ),
+        label = "DockActionPillScale"
+    )
+    Box(
+        contentAlignment = Alignment.Center,
+        modifier = Modifier
+            .height(40.dp)
+            .graphicsLayer {
+                val s = scaleState.value
+                scaleX = s
+                scaleY = s
+            }
+            .onFocusChanged { isFocused = it.isFocused }
+            .onTvConfirm(onConfirm = onClick)
+            .focusable()
+            .clip(CircleShape)
+            .background(
+                color = if (isFocused) TVColors.OnSurface else Color(0xFF141820).copy(alpha = 0.72f),
+                shape = CircleShape
+            )
+            .border(
+                width = if (isFocused) 2.dp else 1.dp,
+                color = if (isFocused) TVColors.OnSurface else Color.White.copy(alpha = 0.28f),
+                shape = CircleShape
+            )
+            .padding(horizontal = 18.dp)
+    ) {
+        Text(
+            text = label,
+            style = TVTypography.BodyRegular.copy(
+                color = if (isFocused) TVColors.Background else TVColors.OnSurface,
+                fontWeight = FontWeight.SemiBold,
+                fontSize = 14.sp
+            )
+        )
     }
 }
 

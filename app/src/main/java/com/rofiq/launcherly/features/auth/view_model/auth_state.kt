@@ -13,6 +13,9 @@ object AuthLoading : AuthState
 // authenticated state
 data class AuthAuthenticated(val user: AuthUser) : AuthState
 
+// guest mode state (device without Google sign-in)
+object AuthGuest : AuthState
+
 // unauthenticated state
 data class AuthUnauthenticated(
     val message: String,

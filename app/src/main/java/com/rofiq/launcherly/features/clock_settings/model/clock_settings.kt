@@ -8,6 +8,7 @@ enum class ClockStyle(val pattern: String, val label: String) {
     TWELVE_HOUR_COMPACT("h:mm a", "12-hour compact");
 
     fun next(): ClockStyle = entries[(ordinal + 1) % entries.size]
+    fun prev(): ClockStyle = entries[(ordinal - 1 + entries.size) % entries.size]
 }
 
 enum class DateStyle(val pattern: String, val label: String) {
@@ -15,6 +16,7 @@ enum class DateStyle(val pattern: String, val label: String) {
     NUMERIC("dd/MM/yyyy", "Numeric");
 
     fun next(): DateStyle = entries[(ordinal + 1) % entries.size]
+    fun prev(): DateStyle = entries[(ordinal - 1 + entries.size) % entries.size]
 }
 
 data class ClockSettings(

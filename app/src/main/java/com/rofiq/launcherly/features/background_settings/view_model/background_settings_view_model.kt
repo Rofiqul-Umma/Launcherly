@@ -59,6 +59,12 @@ class BackgroundSettingsViewModel @Inject constructor(
         }
     }
 
+    fun reloadBackgroundSettings() {
+        viewModelScope.launch {
+            loadBackgroundSettings()
+        }
+    }
+
     private suspend fun loadBackgroundSettings() {
         try {
             if (_backgroundSettingsState.value !is BackgroundSettingsLoaded) {

@@ -26,7 +26,7 @@ import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
+import androidx.compose.material.icons.automirrored.filled.EventNote
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.GridView
@@ -34,7 +34,10 @@ import androidx.compose.material.icons.filled.OpenWith
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.Visibility
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -59,6 +62,11 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -70,7 +78,16 @@ import com.rofiq.launcherly.common.color.TVColors
 import com.rofiq.launcherly.common.input.onTvConfirm
 import com.rofiq.launcherly.common.input.requestFocusSafely
 import com.rofiq.launcherly.common.text_style.TVTypography
+import com.rofiq.launcherly.common.widgets.TvConfirmDialog
+import com.rofiq.launcherly.common.widgets.TvSettingsStepperPill
+import com.rofiq.launcherly.common.widgets.TvSettingsToggleBadge
+import com.rofiq.launcherly.common.widgets.tvSettingsBackgroundColor
+import com.rofiq.launcherly.features.clock_settings.model.ClockSettings
+import com.rofiq.launcherly.features.clock_settings.model.ClockStyle
+import com.rofiq.launcherly.features.clock_settings.model.DateStyle
+import com.rofiq.launcherly.features.clock_settings.view_model.ClockSettingsViewModel
 import com.rofiq.launcherly.features.home.view.component.TizenSquircleShape
+import com.rofiq.launcherly.features.home.view.homeAccentColor
 import com.rofiq.launcherly.features.home_layout.model.ClockWidgetPosition
 import com.rofiq.launcherly.features.home_layout.model.ClockWidgetStyle
 import com.rofiq.launcherly.features.home_layout.model.DateWidgetStyle
@@ -80,30 +97,55 @@ import com.rofiq.launcherly.features.home_layout.model.MenuRowPosition
 import com.rofiq.launcherly.features.home_layout.model.MenuRowStyle
 import com.rofiq.launcherly.features.home_layout.view_model.HomeWidgetSettingsViewModel
 import kotlinx.coroutines.delay
+import java.text.SimpleDateFormat
+import java.util.Date
+import java.util.Locale
+
+private sealed interface OptionTrailing {
+    data class Stepper(val valueLabel: String) : OptionTrailing
+    data class Toggle(val isOn: Boolean) : OptionTrailing
+    data object Reset : OptionTrailing
+}
 
 private data class WidgetOptionRow(
     val title: String,
     val description: String,
     val icon: ImageVector,
-    val isReset: Boolean = false,
-    val onClick: () -> Unit,
+    val trailing: OptionTrailing,
+    val enabled: Boolean = true,
+    val onNext: () -> Unit,
+    val onPrevious: (() -> Unit)? = null,
 )
 
 @Composable
 fun HomeWidgetSettingsPage(
     homeWidgetSettingsVM: HomeWidgetSettingsViewModel = hiltViewModel(),
+    clockSettingsVM: ClockSettingsViewModel = hiltViewModel(),
     @Suppress("UNUSED_PARAMETER") navController: NavController,
 ) {
     val settings by homeWidgetSettingsVM.settings.collectAsState()
+    val clockSettings by clockSettingsVM.settings.collectAsState()
 
     HomeWidgetSettingsContent(
         settings = settings,
+        clockSettings = clockSettings,
         onCycleLauncherTheme = { homeWidgetSettingsVM.cycleLauncherTheme() },
+        onPreviousLauncherTheme = { homeWidgetSettingsVM.previousLauncherTheme() },
+        onToggleShowClockAndDate = { clockSettingsVM.toggleHideDateTime() },
+        onCycleClockFormat = { clockSettingsVM.cycleClockStyle() },
+        onPreviousClockFormat = { clockSettingsVM.previousClockStyle() },
+        onCycleDateFormat = { clockSettingsVM.cycleDateStyle() },
+        onPreviousDateFormat = { clockSettingsVM.previousDateStyle() },
         onCycleClockStyle = { homeWidgetSettingsVM.cycleClockWidgetStyle() },
+        onPreviousClockStyle = { homeWidgetSettingsVM.previousClockWidgetStyle() },
         onCycleDateStyle = { homeWidgetSettingsVM.cycleDateWidgetStyle() },
+        onPreviousDateStyle = { homeWidgetSettingsVM.previousDateWidgetStyle() },
         onCycleClockPosition = { homeWidgetSettingsVM.cycleClockPosition() },
+        onPreviousClockPosition = { homeWidgetSettingsVM.previousClockPosition() },
         onCycleMenuRowStyle = { homeWidgetSettingsVM.cycleMenuRowStyle() },
+        onPreviousMenuRowStyle = { homeWidgetSettingsVM.previousMenuRowStyle() },
         onCycleMenuRowPosition = { homeWidgetSettingsVM.cycleMenuRowPosition() },
+        onPreviousMenuRowPosition = { homeWidgetSettingsVM.previousMenuRowPosition() },
         onResetDefaults = { homeWidgetSettingsVM.resetDefaults() }
     )
 }
@@ -119,9 +161,23 @@ fun HomeWidgetSettingsContent(
     onResetDefaults: () -> Unit,
     modifier: Modifier = Modifier,
     onCycleLauncherTheme: () -> Unit = {},
+    onPreviousLauncherTheme: () -> Unit = onCycleLauncherTheme,
+    clockSettings: ClockSettings = ClockSettings(ClockStyle.TWELVE_HOUR, DateStyle.FULL, false),
+    onToggleShowClockAndDate: () -> Unit = {},
+    onCycleClockFormat: () -> Unit = {},
+    onPreviousClockFormat: () -> Unit = onCycleClockFormat,
+    onCycleDateFormat: () -> Unit = {},
+    onPreviousDateFormat: () -> Unit = onCycleDateFormat,
+    onPreviousClockStyle: () -> Unit = onCycleClockStyle,
+    onPreviousDateStyle: () -> Unit = onCycleDateStyle,
+    onPreviousClockPosition: () -> Unit = onCycleClockPosition,
+    onPreviousMenuRowStyle: () -> Unit = onCycleMenuRowStyle,
+    onPreviousMenuRowPosition: () -> Unit = onCycleMenuRowPosition,
 ) {
     val isTizen = settings.launcherTheme == LauncherThemeStyle.TIZEN_OS
     val isFireTv = settings.launcherTheme == LauncherThemeStyle.FIRE_TV
+    val clockVisible = !clockSettings.hideDateTime
+    var showResetConfirm by remember { mutableStateOf(false) }
     var toastMessage by remember { mutableStateOf<String?>(null) }
 
     LaunchedEffect(toastMessage) {
@@ -136,65 +192,100 @@ fun HomeWidgetSettingsContent(
             title = "Design Theme",
             description = "${settings.launcherTheme.label} · ${settings.launcherTheme.subtitle}",
             icon = Icons.Default.Palette,
-            onClick = {
-                onCycleLauncherTheme()
-                toastMessage = "Switched Design Theme"
-            }
+            trailing = OptionTrailing.Stepper(settings.launcherTheme.label),
+            onNext = onCycleLauncherTheme,
+            onPrevious = onPreviousLauncherTheme
+        ),
+        WidgetOptionRow(
+            title = "Show Clock & Date",
+            description = if (clockVisible) "Clock and date visible on Home" else "Clock and date hidden on Home",
+            icon = if (clockVisible) Icons.Default.Visibility else Icons.Default.VisibilityOff,
+            trailing = OptionTrailing.Toggle(clockVisible),
+            onNext = onToggleShowClockAndDate
+        ),
+        WidgetOptionRow(
+            title = "Clock Format",
+            description = if (clockVisible) {
+                "${clockSettings.clockStyle.label} · ${formatPatternSample(clockSettings.clockStyle.pattern)}"
+            } else {
+                "Turn on Show Clock & Date to edit"
+            },
+            icon = Icons.Default.Timer,
+            trailing = OptionTrailing.Stepper(clockSettings.clockStyle.label),
+            enabled = clockVisible,
+            onNext = onCycleClockFormat,
+            onPrevious = onPreviousClockFormat
+        ),
+        WidgetOptionRow(
+            title = "Date Format",
+            description = if (clockVisible) {
+                "${clockSettings.dateStyle.label} · ${formatPatternSample(clockSettings.dateStyle.pattern)}"
+            } else {
+                "Turn on Show Clock & Date to edit"
+            },
+            icon = Icons.AutoMirrored.Filled.EventNote,
+            trailing = OptionTrailing.Stepper(clockSettings.dateStyle.label),
+            enabled = clockVisible,
+            onNext = onCycleDateFormat,
+            onPrevious = onPreviousDateFormat
         ),
         WidgetOptionRow(
             title = "Clock Style",
-            description = "${settings.clockWidgetStyle.label} · ${settings.clockWidgetStyle.subtitle}",
+            description = if (clockVisible) {
+                "${settings.clockWidgetStyle.label} · ${settings.clockWidgetStyle.subtitle}"
+            } else {
+                "Turn on Show Clock & Date to edit"
+            },
             icon = Icons.Default.Schedule,
-            onClick = {
-                onCycleClockStyle()
-                toastMessage = "Updated Clock Style"
-            }
+            trailing = OptionTrailing.Stepper(settings.clockWidgetStyle.label),
+            enabled = clockVisible,
+            onNext = onCycleClockStyle,
+            onPrevious = onPreviousClockStyle
         ),
         WidgetOptionRow(
             title = "Date Style",
-            description = "${settings.dateWidgetStyle.label} · ${settings.dateWidgetStyle.subtitle}",
+            description = if (clockVisible) {
+                "${settings.dateWidgetStyle.label} · ${settings.dateWidgetStyle.subtitle}"
+            } else {
+                "Turn on Show Clock & Date to edit"
+            },
             icon = Icons.Default.CalendarMonth,
-            onClick = {
-                onCycleDateStyle()
-                toastMessage = "Updated Date Style"
-            }
+            trailing = OptionTrailing.Stepper(settings.dateWidgetStyle.label),
+            enabled = clockVisible,
+            onNext = onCycleDateStyle,
+            onPrevious = onPreviousDateStyle
         ),
         WidgetOptionRow(
             title = "Clock & Date Position",
-            description = settings.clockPosition.label,
+            description = if (clockVisible) settings.clockPosition.label else "Turn on Show Clock & Date to edit",
             icon = Icons.Default.OpenWith,
-            onClick = {
-                onCycleClockPosition()
-                toastMessage = "Updated Clock Position"
-            }
+            trailing = OptionTrailing.Stepper(settings.clockPosition.label),
+            enabled = clockVisible,
+            onNext = onCycleClockPosition,
+            onPrevious = onPreviousClockPosition
         ),
         WidgetOptionRow(
             title = "App Row Style",
             description = "${settings.menuRowStyle.label} · ${settings.menuRowStyle.subtitle}",
             icon = Icons.Default.GridView,
-            onClick = {
-                onCycleMenuRowStyle()
-                toastMessage = "Updated App Row Style"
-            }
+            trailing = OptionTrailing.Stepper(settings.menuRowStyle.label),
+            onNext = onCycleMenuRowStyle,
+            onPrevious = onPreviousMenuRowStyle
         ),
         WidgetOptionRow(
             title = "App Row Position",
             description = settings.menuRowPosition.label,
             icon = Icons.Default.Tune,
-            onClick = {
-                onCycleMenuRowPosition()
-                toastMessage = "Updated App Row Position"
-            }
+            trailing = OptionTrailing.Stepper(settings.menuRowPosition.label),
+            onNext = onCycleMenuRowPosition,
+            onPrevious = onPreviousMenuRowPosition
         ),
         WidgetOptionRow(
             title = "Reset Layout",
-            description = "Restore default glassmorphism & positions",
+            description = "Restore default Glassmorphism & positions",
             icon = Icons.Default.RestartAlt,
-            isReset = true,
-            onClick = {
-                onResetDefaults()
-                toastMessage = "Layout restored to default"
-            }
+            trailing = OptionTrailing.Reset,
+            onNext = { showResetConfirm = true }
         )
     )
 
@@ -211,20 +302,14 @@ fun HomeWidgetSettingsContent(
     val toastAlpha by animateFloatAsState(
         targetValue = if (toastMessage != null) 1f else 0f,
         animationSpec = tween(durationMillis = 200),
-        label = "TizenToastAlpha"
+        label = "LayoutToastAlpha"
     )
 
     Box(
         modifier = modifier
             .fillMaxSize()
-            .background(
-                when {
-                    isTizen -> Color(0xFF0D0F14)
-                    isFireTv -> Color(0xFF0B0E14)
-                    else -> TVColors.Background
-                }
-            )
-            .padding(horizontal = 48.dp, vertical = 24.dp)
+            .background(tvSettingsBackgroundColor(settings.launcherTheme))
+            .padding(horizontal = 48.dp, vertical = 28.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxSize(),
@@ -243,17 +328,23 @@ fun HomeWidgetSettingsContent(
                         style = TVTypography.HeaderLarge.copy(
                             color = TVColors.OnSurface,
                             fontSize = 30.sp,
-                            fontWeight = FontWeight.Medium
+                            fontWeight = FontWeight.SemiBold
                         )
                     )
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
                         text = "Choose Glassmorphism, Tizen TV OS, or Fire TV, styles & positions",
-                        style = TVTypography.BodyRegular.copy(color = TVColors.OnSurfaceVariant)
+                        style = TVTypography.BodyRegular.copy(
+                            color = TVColors.OnSurfaceVariant,
+                            fontSize = 14.sp
+                        )
                     )
                 }
 
-                LiveTvLayoutPreview(settings = settings)
+                LiveTvLayoutPreview(
+                    settings = settings,
+                    clockSettings = clockSettings
+                )
 
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
@@ -271,18 +362,21 @@ fun HomeWidgetSettingsContent(
                         modifier = Modifier.size(16.dp)
                     )
                     Text(
-                        text = "Press OK on any option to cycle styles and preview live",
-                        style = TVTypography.BodySmall.copy(color = TVColors.OnSurfaceVariant),
+                        text = "Use Left/Right or OK on any option to preview live",
+                        style = TVTypography.BodySmall.copy(
+                            color = TVColors.OnSurfaceVariant,
+                            fontSize = 12.5.sp
+                        ),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
                     )
                 }
             }
 
-            // Right Pane (56%): 7 D-pad Customization Rows fitting cleanly inside 960x540dp
+            // Right Pane (56%): Consolidated D-pad Customization Rows
             LazyColumn(
                 verticalArrangement = Arrangement.spacedBy(7.dp),
-                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                 modifier = Modifier
                     .weight(0.56f)
                     .fillMaxHeight()
@@ -306,7 +400,7 @@ fun HomeWidgetSettingsContent(
             }
         }
 
-        // Non-blocking Tizen-style Toast confirmation pill
+        // Confirmation pill shown after destructive layout reset
         Box(
             modifier = Modifier
                 .align(Alignment.BottomCenter)
@@ -323,15 +417,42 @@ fun HomeWidgetSettingsContent(
                 fontWeight = FontWeight.Medium
             )
         }
+
+        if (showResetConfirm) {
+            TvConfirmDialog(
+                title = "Reset layout?",
+                message = "Restore the default Glassmorphism theme, clock, date, and app dock positions.",
+                confirmLabel = "Reset",
+                cancelLabel = "Cancel",
+                isDestructive = true,
+                launcherTheme = settings.launcherTheme,
+                onConfirm = {
+                    showResetConfirm = false
+                    onResetDefaults()
+                    toastMessage = "Layout restored to default"
+                },
+                onDismiss = { showResetConfirm = false }
+            )
+        }
     }
 }
 
 @Composable
-private fun LiveTvLayoutPreview(settings: HomeWidgetSettings) {
+private fun LiveTvLayoutPreview(
+    settings: HomeWidgetSettings,
+    clockSettings: ClockSettings,
+) {
     val isTizen = settings.launcherTheme == LauncherThemeStyle.TIZEN_OS
     val isFireTv = settings.launcherTheme == LauncherThemeStyle.FIRE_TV
     val menuCentered = settings.menuRowPosition == MenuRowPosition.BOTTOM_CENTER ||
         settings.menuRowPosition == MenuRowPosition.CENTER_BAND
+
+    val sampleTime = remember(clockSettings.clockStyle) {
+        formatPatternSample(clockSettings.clockStyle.pattern)
+    }
+    val sampleDate = remember(clockSettings.dateStyle) {
+        formatPatternSample(clockSettings.dateStyle.pattern)
+    }
 
     Box(
         modifier = Modifier
@@ -364,7 +485,6 @@ private fun LiveTvLayoutPreview(settings: HomeWidgetSettings) {
     ) {
         Row(modifier = Modifier.fillMaxSize()) {
             if (isTizen) {
-                // Miniature Samsung One UI TV Left Vertical Navigation Rail
                 Column(
                     horizontalAlignment = Alignment.CenterHorizontally,
                     verticalArrangement = Arrangement.SpaceBetween,
@@ -401,7 +521,6 @@ private fun LiveTvLayoutPreview(settings: HomeWidgetSettings) {
                     .padding(14.dp)
             ) {
                 if (!isTizen) {
-                    // Simulated Top Bar Command Capsule (moves left when Clock is TOP_RIGHT, centers when Clock is CENTER)
                     Box(
                         modifier = Modifier
                             .align(
@@ -421,24 +540,36 @@ private fun LiveTvLayoutPreview(settings: HomeWidgetSettings) {
                     )
                 }
 
-                // Simulated Clock & Date Widget
-                val clockAlign = when (settings.clockPosition) {
-                    ClockWidgetPosition.TOP_LEFT -> Alignment.TopStart
-                    ClockWidgetPosition.TOP_CENTER -> Alignment.TopCenter
-                    ClockWidgetPosition.TOP_RIGHT -> Alignment.TopEnd
-                    ClockWidgetPosition.CENTER -> Alignment.Center
-                }
-                val clockBottomOffset =
-                    if (settings.clockPosition == ClockWidgetPosition.CENTER) 34.dp else 0.dp
-                PreviewClockWidget(
-                    clockStyle = settings.clockWidgetStyle,
-                    dateStyle = settings.dateWidgetStyle,
-                    modifier = Modifier
-                        .align(clockAlign)
-                        .padding(bottom = clockBottomOffset)
-                )
+                // Match actual Home layout rules for clock + menu row positioning
+                val clockAtBottomForTopMenu =
+                    settings.clockPosition == ClockWidgetPosition.CENTER &&
+                        settings.menuRowPosition == MenuRowPosition.TOP_BELOW_BAR
 
-                // Simulated App Menu Row
+                if (!clockSettings.hideDateTime) {
+                    val clockAlign = when {
+                        clockAtBottomForTopMenu -> Alignment.BottomCenter
+                        settings.clockPosition == ClockWidgetPosition.TOP_LEFT -> Alignment.TopStart
+                        settings.clockPosition == ClockWidgetPosition.TOP_CENTER -> Alignment.TopCenter
+                        settings.clockPosition == ClockWidgetPosition.TOP_RIGHT -> Alignment.TopEnd
+                        else -> Alignment.Center
+                    }
+                    val clockBottomOffset = when {
+                        clockAtBottomForTopMenu -> 8.dp
+                        settings.clockPosition == ClockWidgetPosition.CENTER -> 36.dp
+                        else -> 0.dp
+                    }
+                    PreviewClockWidget(
+                        timeSample = sampleTime,
+                        dateSample = sampleDate,
+                        clockStyle = settings.clockWidgetStyle,
+                        dateStyle = settings.dateWidgetStyle,
+                        accentColor = settings.launcherTheme.homeAccentColor,
+                        modifier = Modifier
+                            .align(clockAlign)
+                            .padding(bottom = clockBottomOffset)
+                    )
+                }
+
                 val menuAlign = when {
                     settings.clockPosition == ClockWidgetPosition.CENTER &&
                         settings.menuRowPosition == MenuRowPosition.CENTER_BAND -> Alignment.BottomCenter
@@ -448,8 +579,12 @@ private fun LiveTvLayoutPreview(settings: HomeWidgetSettings) {
                     settings.menuRowPosition == MenuRowPosition.TOP_BELOW_BAR -> Alignment.TopStart
                     else -> Alignment.BottomStart
                 }
-                val menuTopOffset =
-                    if (settings.menuRowPosition == MenuRowPosition.TOP_BELOW_BAR) 44.dp else 0.dp
+                val menuTopOffset = when {
+                    settings.menuRowPosition != MenuRowPosition.TOP_BELOW_BAR -> 0.dp
+                    settings.clockPosition == ClockWidgetPosition.CENTER && isTizen -> 8.dp
+                    settings.clockPosition == ClockWidgetPosition.CENTER -> 24.dp
+                    else -> 44.dp
+                }
 
                 PreviewMenuRowWidget(
                     menuRowStyle = settings.menuRowStyle,
@@ -465,8 +600,11 @@ private fun LiveTvLayoutPreview(settings: HomeWidgetSettings) {
 
 @Composable
 private fun PreviewClockWidget(
+    timeSample: String,
+    dateSample: String,
     clockStyle: ClockWidgetStyle,
     dateStyle: DateWidgetStyle,
+    accentColor: Color,
     modifier: Modifier = Modifier,
 ) {
     val bgModifier = when (clockStyle) {
@@ -496,33 +634,58 @@ private fun PreviewClockWidget(
         else -> FontWeight.Medium
     }
 
-    Box(modifier = modifier.then(bgModifier)) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = modifier.then(bgModifier)
+    ) {
+        if (clockStyle == ClockWidgetStyle.AMBIENT_ACCENT) {
+            Box(
+                modifier = Modifier
+                    .width(2.dp)
+                    .height(22.dp)
+                    .background(
+                        brush = Brush.verticalGradient(
+                            colors = listOf(
+                                accentColor.copy(alpha = 0.95f),
+                                accentColor.copy(alpha = 0.30f)
+                            )
+                        ),
+                        shape = CircleShape
+                    )
+            )
+        }
+
         if (clockStyle == ClockWidgetStyle.COMPACT_PILL || dateStyle == DateWidgetStyle.INLINE) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(5.dp)
             ) {
                 Text(
-                    text = "04:30 PM",
+                    text = timeSample,
                     color = Color.White,
                     fontSize = timeFontSize,
-                    fontWeight = timeWeight
+                    fontWeight = timeWeight,
+                    maxLines = 1
                 )
                 if (dateStyle != DateWidgetStyle.HIDDEN) {
                     Text(
-                        text = "Dec 12",
+                        text = dateSample,
                         color = Color.White.copy(alpha = 0.72f),
-                        fontSize = 8.sp
+                        fontSize = 8.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
                     )
                 }
             }
         } else {
             Column {
                 Text(
-                    text = "04:30 PM",
+                    text = timeSample,
                     color = Color.White,
                     fontSize = timeFontSize,
-                    fontWeight = timeWeight
+                    fontWeight = timeWeight,
+                    maxLines = 1
                 )
                 if (dateStyle != DateWidgetStyle.HIDDEN) {
                     val chipMod = if (dateStyle == DateWidgetStyle.GLASS_CHIP) {
@@ -535,9 +698,11 @@ private fun PreviewClockWidget(
                     }
                     Box(modifier = chipMod) {
                         Text(
-                            text = "Saturday, Dec 12",
+                            text = dateSample,
                             color = Color.White.copy(alpha = 0.72f),
-                            fontSize = 8.sp
+                            fontSize = 8.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
                 }
@@ -656,15 +821,16 @@ private fun WidgetOptionCardRow(
         label = "WidgetOptionBorder"
     )
 
+    val isOnLightSurface = (isTizenTheme || isFireTvTheme) && isFocused
     val containerColor = when {
-        (isTizenTheme || isFireTvTheme) && isFocused -> Color(0xFFF8FAFC)
+        isOnLightSurface -> Color(0xFFF8FAFC)
         isTizenTheme -> Color(0xFF1A1E26).copy(alpha = 0.88f)
         isFireTvTheme -> Color(0xFF141922).copy(alpha = 0.90f)
         isFocused -> TVColors.SurfaceVariant
         else -> TVColors.Surface.copy(alpha = 0.72f)
     }
-    val primaryTextColor = if ((isTizenTheme || isFireTvTheme) && isFocused) Color(0xFF0B0E14) else TVColors.OnSurface
-    val secondaryTextColor = if ((isTizenTheme || isFireTvTheme) && isFocused) Color(0xFF474E5A) else TVColors.OnSurfaceVariant
+    val primaryTextColor = if (isOnLightSurface) Color(0xFF0B0E14) else TVColors.OnSurface
+    val secondaryTextColor = if (isOnLightSurface) Color(0xFF474E5A) else TVColors.OnSurfaceVariant
     val iconBgColor = when {
         isFireTvTheme && isFocused -> Color(0xFF0B0E14)
         isTizenTheme && isFocused -> Color(0xFF121418)
@@ -672,7 +838,7 @@ private fun WidgetOptionCardRow(
         else -> TVColors.SurfaceVariant
     }
     val iconTintColor = when {
-        (isTizenTheme || isFireTvTheme) && isFocused -> Color.White
+        isOnLightSurface -> Color.White
         isFocused -> TVColors.Background
         else -> TVColors.OnSurface
     }
@@ -680,18 +846,35 @@ private fun WidgetOptionCardRow(
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .height(57.dp)
+            .height(60.dp)
             .graphicsLayer {
                 val s = scaleState.value
                 scaleX = s
                 scaleY = s
+                alpha = if (item.enabled) 1f else 0.52f
             }
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
             .onFocusChanged {
                 isFocused = it.isFocused
                 onFirstFocusChanged?.invoke(it.isFocused)
             }
-            .onTvConfirm { item.onClick() }
+            .onTvConfirm(enabled = item.enabled, onConfirm = item.onNext)
+            .onKeyEvent { event ->
+                if (!item.enabled || item.onPrevious == null || event.type != KeyEventType.KeyDown) {
+                    return@onKeyEvent false
+                }
+                when (event.key) {
+                    Key.DirectionLeft -> {
+                        item.onPrevious.invoke()
+                        true
+                    }
+                    Key.DirectionRight -> {
+                        item.onNext()
+                        true
+                    }
+                    else -> false
+                }
+            }
             .focusable()
             .drawWithContent {
                 drawContent()
@@ -725,7 +908,7 @@ private fun WidgetOptionCardRow(
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
-                        .size(34.dp)
+                        .size(36.dp)
                         .background(
                             color = iconBgColor,
                             shape = CircleShape
@@ -756,7 +939,7 @@ private fun WidgetOptionCardRow(
                         text = item.description,
                         style = TVTypography.BodySmall.copy(
                             color = secondaryTextColor,
-                            fontSize = 11.5.sp
+                            fontSize = 13.sp
                         ),
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis
@@ -764,12 +947,36 @@ private fun WidgetOptionCardRow(
                 }
             }
 
-            Icon(
-                imageVector = if (item.isReset) Icons.Default.RestartAlt else Icons.AutoMirrored.Filled.KeyboardArrowRight,
-                contentDescription = null,
-                tint = if (isFocused) primaryTextColor else secondaryTextColor,
-                modifier = Modifier.size(20.dp)
-            )
+            when (val trailing = item.trailing) {
+                is OptionTrailing.Stepper -> {
+                    TvSettingsStepperPill(
+                        valueLabel = trailing.valueLabel,
+                        isFocused = isFocused,
+                        isOnLightSurface = isOnLightSurface,
+                        enabled = item.enabled
+                    )
+                }
+
+                is OptionTrailing.Toggle -> {
+                    TvSettingsToggleBadge(
+                        text = if (trailing.isOn) "ON" else "OFF",
+                        isActive = trailing.isOn,
+                        isOnLightSurface = isOnLightSurface
+                    )
+                }
+
+                OptionTrailing.Reset -> {
+                    Icon(
+                        imageVector = Icons.Default.RestartAlt,
+                        contentDescription = null,
+                        tint = if (isFocused) primaryTextColor else secondaryTextColor,
+                        modifier = Modifier.size(20.dp)
+                    )
+                }
+            }
         }
     }
 }
+
+private fun formatPatternSample(pattern: String): String =
+    SimpleDateFormat(pattern, Locale.getDefault()).format(Date(1797150600000L))

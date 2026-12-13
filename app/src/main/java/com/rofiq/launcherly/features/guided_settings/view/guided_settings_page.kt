@@ -27,13 +27,9 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Apps
-import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.LiveTv
-import androidx.compose.material.icons.filled.Schedule
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Tune
-import androidx.compose.material.icons.filled.Visibility
-import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.filled.Wallpaper
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -46,6 +42,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -60,7 +57,6 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -70,43 +66,50 @@ import com.rofiq.launcherly.common.color.TVColors
 import com.rofiq.launcherly.common.input.onTvConfirm
 import com.rofiq.launcherly.common.input.requestFocusSafely
 import com.rofiq.launcherly.common.text_style.TVTypography
+import com.rofiq.launcherly.common.widgets.TvConfirmDialog
+import com.rofiq.launcherly.common.widgets.TvSettingsScreenShell
+import com.rofiq.launcherly.common.widgets.TvSettingsToggleBadge
+import com.rofiq.launcherly.common.widgets.tvSettingsBackgroundColor
 import com.rofiq.launcherly.features.auth.view_model.AuthAuthenticated
+import com.rofiq.launcherly.features.auth.view_model.AuthGuest
 import com.rofiq.launcherly.features.auth.view_model.AuthViewModel
 import com.rofiq.launcherly.features.clock_settings.view_model.ClockSettingsViewModel
 import com.rofiq.launcherly.features.device_manager.view_model.DeviceManagerViewModel
 import com.rofiq.launcherly.features.home_layout.model.LauncherThemeStyle
 import com.rofiq.launcherly.features.home_layout.view_model.HomeWidgetSettingsViewModel
 import com.rofiq.launcherly.features.tv_channels.view_model.TvChannelsViewModel
-import java.text.SimpleDateFormat
-import java.util.Locale
 
 data class SettingsItem(
     val title: String,
     val description: String,
     val icon: ImageVector,
-    val action: () -> Unit
+    val action: () -> Unit,
 )
 
 @Composable
 fun GuidedSettingsStep(
     deviceManagerVM: DeviceManagerViewModel = hiltViewModel(),
-    clockSettingsVM: ClockSettingsViewModel = hiltViewModel(),
+    @Suppress("UNUSED_PARAMETER") clockSettingsVM: ClockSettingsViewModel = hiltViewModel(),
     homeWidgetSettingsVM: HomeWidgetSettingsViewModel = hiltViewModel(),
     tvChannelsVM: TvChannelsViewModel = hiltViewModel(),
     authVM: AuthViewModel = hiltViewModel(),
-    navController: NavController
+    navController: NavController,
 ) {
-    val clockSettings by clockSettingsVM.settings.collectAsState()
     val widgetSettings by homeWidgetSettingsVM.settings.collectAsState()
     val channelsState by tvChannelsVM.uiState.collectAsState()
     val authState by authVM.authState.collectAsState()
+    var showSignOutConfirm by remember { mutableStateOf(false) }
 
     LaunchedEffect(Unit) {
         authVM.checkLogin()
     }
 
-    val accountEmail = (authState as? AuthAuthenticated)?.user?.email
-        ?: "Signed in with Google"
+    val isSignedIn = authState is AuthAuthenticated
+    val accountDescription = when (val state = authState) {
+        is AuthAuthenticated -> state.user.email ?: "Signed in with Google"
+        is AuthGuest -> "Guest mode · Sign in with Google"
+        else -> "Sign in with Google"
+    }
 
     val channelsDescription = when {
         !channelsState.hasPermission -> "Permission required · Show SmartTube & TV app rows"
@@ -136,7 +139,7 @@ fun GuidedSettingsStep(
         ),
         SettingsItem(
             title = "Home Widgets & Layout",
-            description = "Customize clock, date & app row style and position",
+            description = "Theme, clock, date & app dock layout",
             icon = Icons.Default.Tune,
             action = { navController.navigate("home_widget_settings") }
         ),
@@ -147,45 +150,49 @@ fun GuidedSettingsStep(
             action = { navController.navigate("tv_channels_settings") }
         ),
         SettingsItem(
-            title = "Clock Format",
-            description = "${clockSettings.clockStyle.label} · ${
-                formatExample(clockSettings.clockStyle.pattern)
-            }",
-            icon = Icons.Default.Schedule,
-            action = { clockSettingsVM.cycleClockStyle() }
-        ),
-        SettingsItem(
-            title = "Date Format",
-            description = "${clockSettings.dateStyle.label} · ${
-                formatExample(clockSettings.dateStyle.pattern)
-            }",
-            icon = Icons.Default.CalendarMonth,
-            action = { clockSettingsVM.cycleDateStyle() }
-        ),
-        SettingsItem(
-            title = "Show Clock & Date",
-            description = if (clockSettings.hideDateTime) "Off" else "On",
-            icon = if (clockSettings.hideDateTime) Icons.Default.VisibilityOff else Icons.Default.Visibility,
-            action = { clockSettingsVM.toggleHideDateTime() }
-        ),
-        SettingsItem(
             title = "Account",
-            description = accountEmail,
+            description = accountDescription,
             icon = Icons.Default.AccountCircle,
             action = {
-                authVM.signOut()
-                navController.navigate("login") {
-                    popUpTo(0) { inclusive = true }
+                if (isSignedIn) {
+                    showSignOutConfirm = true
+                } else {
+                    authVM.signOut()
+                    navController.navigate("login") {
+                        popUpTo(0) { inclusive = true }
+                    }
                 }
             }
         )
     )
 
-    TwoPaneSettingsContent(
-        settingsItems = settingsItems,
-        showClockAndDate = !clockSettings.hideDateTime,
-        launcherTheme = widgetSettings.launcherTheme
-    )
+    Box(modifier = Modifier.fillMaxSize()) {
+        TwoPaneSettingsContent(
+            settingsItems = settingsItems,
+            showClockAndDate = true,
+            isSignedIn = isSignedIn,
+            launcherTheme = widgetSettings.launcherTheme
+        )
+
+        if (showSignOutConfirm) {
+            TvConfirmDialog(
+                title = "Sign out?",
+                message = "You will return to the sign-in screen on this TV. Your layout and favorite apps stay saved.",
+                confirmLabel = "Sign Out",
+                cancelLabel = "Cancel",
+                isDestructive = true,
+                launcherTheme = widgetSettings.launcherTheme,
+                onConfirm = {
+                    showSignOutConfirm = false
+                    authVM.signOut()
+                    navController.navigate("login") {
+                        popUpTo(0) { inclusive = true }
+                    }
+                },
+                onDismiss = { showSignOutConfirm = false }
+            )
+        }
+    }
 }
 
 @Composable
@@ -193,31 +200,46 @@ fun TwoPaneSettingsContent(
     settingsItems: List<SettingsItem>,
     showClockAndDate: Boolean,
     modifier: Modifier = Modifier,
-    launcherTheme: LauncherThemeStyle = LauncherThemeStyle.GLASSMORPHISM
+    launcherTheme: LauncherThemeStyle = LauncherThemeStyle.GLASSMORPHISM,
+    isSignedIn: Boolean = true,
 ) {
-    var focusedIndex by remember { mutableIntStateOf(0) }
-    val firstItemFocusRequester = remember { FocusRequester() }
-    var isFirstItemFocused by remember { mutableStateOf(false) }
+    var focusedIndex by rememberSaveable { mutableIntStateOf(0) }
+    val rowFocusRequesters = remember(settingsItems.size) {
+        List(settingsItems.size) { FocusRequester() }
+    }
+    var focusedRowIndex by remember { mutableIntStateOf(-1) }
 
-    LaunchedEffect(Unit) {
+    LaunchedEffect(settingsItems.size) {
         if (settingsItems.isEmpty()) return@LaunchedEffect
+        val targetIndex = focusedIndex.coerceIn(0, settingsItems.lastIndex)
         requestFocusSafely(
-            focusRequester = firstItemFocusRequester,
-            isAlreadyFocused = { isFirstItemFocused }
+            focusRequester = rowFocusRequesters[targetIndex],
+            isAlreadyFocused = { focusedRowIndex == targetIndex }
         )
     }
 
-    val activeItem = settingsItems.getOrElse(focusedIndex) { settingsItems.firstOrNull() } ?: return
+    val safeIndex = focusedIndex.coerceIn(0, (settingsItems.size - 1).coerceAtLeast(0))
+    val activeItem = settingsItems.getOrNull(safeIndex) ?: return
     val helperHint = when (activeItem.title) {
         "System Settings" -> "Configure Android TV network, display, accounts, and system preferences."
         "Background Settings" -> "Pick a curated image, video wallpaper, or local media file for your Home screen."
         "Favorite Apps" -> "Choose which installed apps appear directly on your Home dock."
-        "Home Widgets & Layout" -> "Pick glassmorphism styles and screen positions for your clock, date, and app menu row."
+        "Home Widgets & Layout" -> "Choose Glassmorphism, Tizen TV OS, or Fire TV, plus clock, date, and app dock layout."
         "Home Channels" -> "Manage Android TV content rows from SmartTube, YouTube, Plex, Kodi, and Watch Next below your app dock."
         "Clock Format" -> "Press OK to cycle through 12-hour, 24-hour, and seconds formats."
         "Date Format" -> "Press OK to switch between full weekday and numeric date formats."
-        "Account" -> "Signed in with your Google account. Press OK to sign out."
+        "Account" -> if (isSignedIn) {
+            "Signed in with your Google account. Press OK to sign out."
+        } else {
+            "Currently browsing in Guest mode. Press OK to sign in with Google."
+        }
         else -> "Press OK to show or hide the clock and date overlay on Home."
+    }
+    val actionCue = when {
+        activeItem.title == "Show Clock & Date" -> "Press OK to toggle"
+        activeItem.title == "Account" && isSignedIn -> "Press OK to sign out"
+        activeItem.title == "Account" -> "Press OK to sign in"
+        else -> "Press OK to open"
     }
 
     val isTizenTheme = launcherTheme == LauncherThemeStyle.TIZEN_OS
@@ -227,8 +249,8 @@ fun TwoPaneSettingsContent(
         modifier = modifier
             .fillMaxSize()
             .testTag("settings_panel")
-            .background(if (isFireTvTheme) Color(0xFF0B0E14) else TVColors.Background)
-            .padding(horizontal = 48.dp, vertical = 24.dp)
+            .background(tvSettingsBackgroundColor(launcherTheme))
+            .padding(horizontal = 48.dp, vertical = 28.dp)
     ) {
         Row(
             modifier = Modifier.fillMaxSize(),
@@ -247,13 +269,16 @@ fun TwoPaneSettingsContent(
                         style = TVTypography.HeaderLarge.copy(
                             color = TVColors.OnSurface,
                             fontSize = 36.sp,
-                            fontWeight = FontWeight.Medium
+                            fontWeight = FontWeight.SemiBold
                         )
                     )
                     Spacer(modifier = Modifier.height(6.dp))
                     Text(
                         text = "Customize Launcherly for your TV",
-                        style = TVTypography.BodyRegular.copy(color = TVColors.OnSurfaceVariant)
+                        style = TVTypography.BodyRegular.copy(
+                            color = TVColors.OnSurfaceVariant,
+                            fontSize = 15.sp
+                        )
                     )
                 }
 
@@ -273,55 +298,72 @@ fun TwoPaneSettingsContent(
                         .padding(24.dp)
                 ) {
                     Column {
-                        Box(
-                            contentAlignment = Alignment.Center,
-                            modifier = Modifier
-                                .size(48.dp)
-                                .background(
-                                    color = TVColors.SurfaceVariant,
-                                    shape = CircleShape
-                                )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(14.dp)
                         ) {
-                            Icon(
-                                imageVector = activeItem.icon,
-                                contentDescription = activeItem.title,
-                                tint = TVColors.OnSurface,
-                                modifier = Modifier.size(24.dp)
+                            Box(
+                                contentAlignment = Alignment.Center,
+                                modifier = Modifier
+                                    .size(44.dp)
+                                    .background(
+                                        color = TVColors.SurfaceVariant,
+                                        shape = CircleShape
+                                    )
+                            ) {
+                                Icon(
+                                    imageVector = activeItem.icon,
+                                    contentDescription = activeItem.title,
+                                    tint = TVColors.OnSurface,
+                                    modifier = Modifier.size(22.dp)
+                                )
+                            }
+                            Text(
+                                text = activeItem.title,
+                                style = TVTypography.HeaderLarge.copy(
+                                    color = TVColors.OnSurface,
+                                    fontSize = 20.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                ),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis
                             )
                         }
-                        Spacer(modifier = Modifier.height(16.dp))
-                        Text(
-                            text = activeItem.title,
-                            style = TVTypography.HeaderLarge.copy(
-                                color = TVColors.OnSurface,
-                                fontSize = 20.sp,
-                                fontWeight = FontWeight.SemiBold
-                            )
-                        )
-                        Spacer(modifier = Modifier.height(6.dp))
-                        Text(
-                            text = activeItem.description,
-                            style = TVTypography.BodyLarge.copy(
-                                color = Color(0xFF93C5FD),
-                                fontSize = 15.sp
-                            )
-                        )
-                        Spacer(modifier = Modifier.height(12.dp))
+                        Spacer(modifier = Modifier.height(14.dp))
                         Text(
                             text = helperHint,
                             style = TVTypography.BodyRegular.copy(
                                 color = TVColors.OnSurfaceVariant,
-                                lineHeight = 20.sp
+                                fontSize = 14.sp,
+                                lineHeight = 21.sp
                             )
                         )
+                        Spacer(modifier = Modifier.height(16.dp))
+                        Box(
+                            modifier = Modifier
+                                .background(
+                                    color = TVColors.AccentBlue.copy(alpha = 0.14f),
+                                    shape = CircleShape
+                                )
+                                .padding(horizontal = 12.dp, vertical = 5.dp)
+                        ) {
+                            Text(
+                                text = actionCue,
+                                style = TVTypography.BodySmall.copy(
+                                    color = TVColors.AccentBlue,
+                                    fontSize = 12.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            )
+                        }
                     }
                 }
             }
 
             // Right Pane (62%): Material 3 TV Two-Line Settings List
             LazyColumn(
-                verticalArrangement = Arrangement.spacedBy(7.dp),
-                contentPadding = PaddingValues(horizontal = 8.dp, vertical = 2.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                 modifier = Modifier
                     .weight(0.62f)
                     .fillMaxHeight()
@@ -336,10 +378,14 @@ fun TwoPaneSettingsContent(
                         toggleOn = showClockAndDate,
                         isTizenTheme = isTizenTheme,
                         isFireTvTheme = isFireTvTheme,
-                        focusRequester = if (index == 0) firstItemFocusRequester else null,
+                        focusRequester = rowFocusRequesters[index],
                         onFocused = { focused ->
-                            if (focused) focusedIndex = index
-                            if (index == 0) isFirstItemFocused = focused
+                            if (focused) {
+                                focusedIndex = index
+                                focusedRowIndex = index
+                            } else if (focusedRowIndex == index) {
+                                focusedRowIndex = -1
+                            }
                         }
                     )
                 }
@@ -376,10 +422,11 @@ private fun TwoPaneSettingsRow(
         label = "SettingsRowBorder"
     )
 
+    val isOnLightSurface = (isTizenTheme || isFireTvTheme) && isFocused
     Card(
         modifier = Modifier
             .fillMaxWidth()
-            .height(59.dp)
+            .height(64.dp)
             .graphicsLayer {
                 val s = scaleState.value
                 scaleX = s
@@ -406,7 +453,7 @@ private fun TwoPaneSettingsRow(
             },
         colors = CardDefaults.cardColors(
             containerColor = when {
-                (isTizenTheme || isFireTvTheme) && isFocused -> Color(0xFFF8FAFC)
+                isOnLightSurface -> Color(0xFFF8FAFC)
                 isTizenTheme -> Color(0xFF1A1E26).copy(alpha = 0.88f)
                 isFireTvTheme -> Color(0xFF141922).copy(alpha = 0.90f)
                 isFocused -> TVColors.SurfaceVariant
@@ -416,8 +463,8 @@ private fun TwoPaneSettingsRow(
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
         shape = RoundedCornerShape(16.dp)
     ) {
-        val primaryColor = if ((isTizenTheme || isFireTvTheme) && isFocused) Color(0xFF0B0E14) else TVColors.OnSurface
-        val secondaryColor = if ((isTizenTheme || isFireTvTheme) && isFocused) Color(0xFF474E5A) else TVColors.OnSurfaceVariant
+        val primaryColor = if (isOnLightSurface) Color(0xFF0B0E14) else TVColors.OnSurface
+        val secondaryColor = if (isOnLightSurface) Color(0xFF474E5A) else TVColors.OnSurfaceVariant
         val iconCircleBg = when {
             isFireTvTheme && isFocused -> Color(0xFF0B0E14)
             isTizenTheme && isFocused -> Color(0xFF121418)
@@ -425,7 +472,7 @@ private fun TwoPaneSettingsRow(
             else -> TVColors.SurfaceVariant
         }
         val iconTint = when {
-            (isTizenTheme || isFireTvTheme) && isFocused -> Color.White
+            isOnLightSurface -> Color.White
             isFocused -> TVColors.Background
             else -> TVColors.OnSurface
         }
@@ -485,22 +532,11 @@ private fun TwoPaneSettingsRow(
             }
 
             if (isToggle) {
-                Box(
-                    modifier = Modifier
-                        .background(
-                            color = if (toggleOn) Color(0xFF22C55E).copy(alpha = 0.22f) else TVColors.SurfaceVariant,
-                            shape = CircleShape
-                        )
-                        .padding(horizontal = 12.dp, vertical = 4.dp)
-                ) {
-                    Text(
-                        text = if (toggleOn) "ON" else "OFF",
-                        style = TVTypography.BodySmall.copy(
-                            color = if (toggleOn) Color(0xFF4ADE80) else TVColors.OnSurfaceVariant,
-                            fontWeight = FontWeight.Bold
-                        )
-                    )
-                }
+                TvSettingsToggleBadge(
+                    text = if (toggleOn) "ON" else "OFF",
+                    isActive = toggleOn,
+                    isOnLightSurface = isOnLightSurface
+                )
             } else {
                 Icon(
                     imageVector = Icons.AutoMirrored.Filled.KeyboardArrowRight,
@@ -518,141 +554,16 @@ fun GuidedStepLayout(
     title: String,
     description: String,
     modifier: Modifier = Modifier,
-    content: @Composable () -> Unit
+    launcherTheme: LauncherThemeStyle = LauncherThemeStyle.GLASSMORPHISM,
+    trailingHeaderContent: (@Composable () -> Unit)? = null,
+    content: @Composable () -> Unit,
 ) {
-    Box(
-        modifier = modifier
-            .fillMaxSize()
-            .background(TVColors.Background)
-            .padding(32.dp)
-    ) {
-        Column(
-            modifier = Modifier.fillMaxSize(),
-            horizontalAlignment = Alignment.CenterHorizontally
-        ) {
-            // Header
-            Column(
-                horizontalAlignment = Alignment.CenterHorizontally,
-                modifier = Modifier.fillMaxWidth()
-            ) {
-                Text(
-                    text = title,
-                    style = TVTypography.HeaderLarge.copy(color = TVColors.OnSurface),
-                    textAlign = TextAlign.Center
-                )
-
-                Spacer(modifier = Modifier.height(8.dp))
-
-                Text(
-                    text = description,
-                    style = TVTypography.BodyRegular.copy(color = TVColors.OnSurfaceVariant),
-                    textAlign = TextAlign.Center
-                )
-            }
-
-            Spacer(modifier = Modifier.height(48.dp))
-
-            // Content
-            Box(modifier = Modifier.weight(1f)) {
-                content()
-            }
-        }
-    }
-}
-
-@Composable
-fun SettingsButtonList(
-    items: List<SettingsItem>
-) {
-    val firstItemFocusRequester = remember { FocusRequester() }
-    var isFirstItemFocused by remember { mutableStateOf(false) }
-
-    LaunchedEffect(Unit) {
-        if (items.isEmpty()) return@LaunchedEffect
-        requestFocusSafely(
-            focusRequester = firstItemFocusRequester,
-            isAlreadyFocused = { isFirstItemFocused }
-        )
-    }
-
-    LazyColumn(
-        verticalArrangement = Arrangement.spacedBy(16.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        modifier = Modifier.fillMaxWidth()
-    ) {
-        itemsIndexed(
-            items = items,
-            key = { _, item -> item.title }
-        ) { index, item ->
-            SettingsButton(
-                item = item,
-                focusRequester = if (index == 0) firstItemFocusRequester else null,
-                onFirstFocusChanged = if (index == 0) { focused -> isFirstItemFocused = focused } else null
-            )
-        }
-    }
-}
-
-@Composable
-fun SettingsButton(
-    item: SettingsItem,
-    focusRequester: FocusRequester? = null,
-    onFirstFocusChanged: ((Boolean) -> Unit)? = null,
-) {
-    var isFocused by remember { mutableStateOf(false) }
-
-    Card(
-        modifier = Modifier
-            .fillMaxWidth(0.7f)
-            .height(80.dp)
-            .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
-            .onFocusChanged {
-                isFocused = it.isFocused
-                onFirstFocusChanged?.invoke(it.isFocused)
-            }
-            .onTvConfirm { item.action() }
-            .focusable(),
-        colors = CardDefaults.cardColors(
-            containerColor = if (isFocused)
-                TVColors.OnSurfaceSecondary.copy(alpha = 0.3f)
-            else
-                TVColors.Surface.copy(alpha = 0.6f)
-        ),
-        elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
-        shape = RoundedCornerShape(12.dp)
-    ) {
-        Row(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(16.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.Start
-        ) {
-            Icon(
-                imageVector = item.icon,
-                contentDescription = item.title,
-                tint = TVColors.OnSurface,
-                modifier = Modifier.size(32.dp)
-            )
-
-            Spacer(modifier = Modifier.width(16.dp))
-
-            Column {
-                Text(
-                    text = item.title,
-                    style = TVTypography.BodyLarge.copy(color = TVColors.OnSurface)
-                )
-                Spacer(modifier = Modifier.height(8.dp))
-
-                Text(
-                    text = item.description,
-                    style = TVTypography.BodyRegular.copy(color = TVColors.OnSurfaceVariant)
-                )
-            }
-        }
-    }
-}
-
-private fun formatExample(pattern: String): String {
-    return SimpleDateFormat(pattern, Locale.getDefault()).format(java.util.Date())
+    TvSettingsScreenShell(
+        title = title,
+        subtitle = description,
+        launcherTheme = launcherTheme,
+        trailingHeaderContent = trailingHeaderContent,
+        modifier = modifier,
+        content = content
+    )
 }

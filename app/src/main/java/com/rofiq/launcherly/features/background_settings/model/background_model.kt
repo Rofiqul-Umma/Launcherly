@@ -76,19 +76,19 @@ object BackgroundDefaults {
             type = BackgroundType.VIDEO,
             sourceType = BackgroundSourceType.URL,
             resourcePath = "https://drive.google.com/file/d/1mGJIeS3n7csd4HipY8E41XLJFUpY5gmK/view?usp=drive_link",
-            name = "Video"
+            name = "Ambient Motion 1"
         ),
         BackgroundSetting(
             type = BackgroundType.VIDEO,
             sourceType = BackgroundSourceType.URL,
             resourcePath = "https://drive.google.com/file/d/1B4oK5z2Zz7Mtmly3I5fCWz7oa6nO0Vg9/view?usp=drive_link",
-            name = "Video"
+            name = "Ambient Motion 2"
         ),
         BackgroundSetting(
             type = BackgroundType.VIDEO,
             sourceType = BackgroundSourceType.URL,
             resourcePath = "https://drive.google.com/file/d/12USk7T6uqC8QqaaZ_C1u0EngcG-xSIkh/view?usp=drive_link",
-            name = "Video"
+            name = "Ambient Motion 3"
         )
 
     )
@@ -98,112 +98,112 @@ object BackgroundDefaults {
             type = BackgroundType.IMAGE,
             sourceType = BackgroundSourceType.LOCAL,
             resourcePath = "android.resource://com.rofiq.launcherly/raw/default_background_image",
-            name = "Image"
+            name = "Ocean Waves"
         ),
         BackgroundSetting(
             type = BackgroundType.IMAGE,
             sourceType = BackgroundSourceType.URL,
             resourcePath = "https://drive.google.com/file/d/1qSjQ8AGO96ugDPmrH6bZ-Sd2iSpq_CoH/view?usp=drive_link",
-            name = "Image"
+            name = "Neon Portrait"
         ),
         BackgroundSetting(
             type = BackgroundType.IMAGE,
             sourceType = BackgroundSourceType.URL,
             resourcePath = "https://drive.google.com/file/d/18CL8ISw198Z8oeVvw5UpQMWCA6oFEMF7/view?usp=drive_link",
-            name = "Image"
+            name = "Crimson Katana"
         ),
         BackgroundSetting(
             type = BackgroundType.IMAGE,
             sourceType = BackgroundSourceType.URL,
             resourcePath = "https://drive.google.com/file/d/1Z-FulAXZ8eWgC8x2Kc-o2U4UBMSDf8bt/view?usp=drive_link",
-            name = "Image"
+            name = "Twilight Shore"
         ),
         BackgroundSetting(
             type = BackgroundType.IMAGE,
             sourceType = BackgroundSourceType.URL,
             resourcePath = "https://drive.google.com/file/d/1zrcgmBxLKdH_PhzHzBmBArbvdmYG2R6L/view?usp=drive_link",
-            name = "Image"
+            name = "Prism Gaze"
         ),
         BackgroundSetting(
             type = BackgroundType.IMAGE,
             sourceType = BackgroundSourceType.URL,
             resourcePath = "https://drive.google.com/file/d/1lJ1qvmH2RYzqiErO8NVH_5YZEHH8XbQR/view?usp=drive_link",
-            name = "Image"
+            name = "Chromatic Light"
         ),
         BackgroundSetting(
             type = BackgroundType.IMAGE,
             sourceType = BackgroundSourceType.URL,
             resourcePath = "https://drive.google.com/file/d/1Zs4srZl5Uj-PMBoAq9KlFhb4saq42M8X/view?usp=drive_link",
-            name = "Image"
+            name = "Midnight Horizon"
         ),
 
         BackgroundSetting(
             type = BackgroundType.IMAGE,
             sourceType = BackgroundSourceType.URL,
             resourcePath = "https://drive.google.com/file/d/18D6cP1rm85o6VKSMi10QAVhuN94oOZPl/view?usp=drive_link",
-            name = "Image"
+            name = "Azure Peaks"
         ),
 
         BackgroundSetting(
             type = BackgroundType.IMAGE,
             sourceType = BackgroundSourceType.URL,
             resourcePath = "https://drive.google.com/file/d/112zdoA5hPW6NTbk_Vy23HTDi38Im0EuM/view?usp=drive_link",
-            name = "Image"
+            name = "Sunset Drift"
         ),
 
         BackgroundSetting(
             type = BackgroundType.IMAGE,
             sourceType = BackgroundSourceType.URL,
             resourcePath = "https://drive.google.com/file/d/1trMTOoJny_I2kSVyh6uh21Vp_MRH3--4/view?usp=drive_link",
-            name = "Image"
+            name = "Velvet Dusk"
         ),
 
         BackgroundSetting(
             type = BackgroundType.IMAGE,
             sourceType = BackgroundSourceType.URL,
             resourcePath = "https://drive.google.com/file/d/19CxFqyaIaeMTtLgGlW0NhNBUDiw_ZcGc/view?usp=drive_link",
-            name = "Image"
+            name = "Emerald Mist"
         ),
 
         BackgroundSetting(
             type = BackgroundType.IMAGE,
             sourceType = BackgroundSourceType.URL,
             resourcePath = "https://drive.google.com/file/d/1MsCWYFhjSkp89-gzUTFfZaCpfqLIzMtF/view?usp=drive_link",
-            name = "Image"
+            name = "Amber Glow"
         ),
         BackgroundSetting(
             type = BackgroundType.IMAGE,
             sourceType = BackgroundSourceType.URL,
             resourcePath = "https://drive.google.com/file/d/1Qe3pEnJ5dWOvqFUxa_B8esJRemvd_DbW/view?usp=drive_link",
-            name = "Image"
+            name = "Astral Blue"
         ),
 
         BackgroundSetting(
             type = BackgroundType.IMAGE,
             sourceType = BackgroundSourceType.URL,
             resourcePath = "https://drive.google.com/file/d/1Dtvwxzi0ZYuF78JYx9u6GV_-g_a7v0Tq/view?usp=drive_link",
-            name = "Image"
+            name = "Silent Ridge"
         ),
 
         BackgroundSetting(
             type = BackgroundType.IMAGE,
             sourceType = BackgroundSourceType.URL,
             resourcePath = "https://drive.google.com/file/d/1whkaUZgAwiAnrPqq-JhIEu0wDj5Dudc-/view?usp=drive_link",
-            name = "Image"
+            name = "Starlit Dusk"
         ),
 
         BackgroundSetting(
             type = BackgroundType.IMAGE,
             sourceType = BackgroundSourceType.URL,
             resourcePath = "https://drive.google.com/file/d/1JKf7cxO89ZQsoTten6cnnQOZH6pcN-rk/view?usp=drive_link",
-            name = "Image"
+            name = "Violet Cascade"
         ),
 
         BackgroundSetting(
             type = BackgroundType.IMAGE,
             sourceType = BackgroundSourceType.URL,
             resourcePath = "https://drive.google.com/file/d/10Nv9912Fc0GyQwhVL3A2eC-9B9Xrj1n2/view?usp=sharing",
-            name = "Image"
+            name = "Silver Tide"
         )
     )
     

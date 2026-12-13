@@ -30,6 +30,7 @@ import com.rofiq.launcherly.features.auth.view.AUTH_ARTWORK_FRACTION
 import com.rofiq.launcherly.features.auth.view.LauncherlyAuthArtwork
 import com.rofiq.launcherly.features.auth.view.LauncherlyBrandLockup
 import com.rofiq.launcherly.features.auth.view_model.AuthAuthenticated
+import com.rofiq.launcherly.features.auth.view_model.AuthGuest
 import com.rofiq.launcherly.features.auth.view_model.AuthLoading
 import com.rofiq.launcherly.features.auth.view_model.AuthUnauthenticated
 import com.rofiq.launcherly.features.auth.view_model.AuthViewModel
@@ -50,8 +51,8 @@ fun CheckLoginPage(
             is AuthLoading -> {
                 // Still checking authentication status
             }
-            is AuthAuthenticated -> {
-                // User is authenticated, navigate to home
+            is AuthAuthenticated, is AuthGuest -> {
+                // User is authenticated or in guest mode, navigate to home
                 navController.navigate("home") {
                     popUpTo("check_login") { inclusive = true }
                 }

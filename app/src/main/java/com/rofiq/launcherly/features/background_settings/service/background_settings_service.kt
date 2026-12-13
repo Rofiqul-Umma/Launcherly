@@ -149,7 +149,10 @@ class BackgroundSettingsService @Inject constructor(
         mediaType: Int,
         output: MutableList<MediaItemModel>
     ) {
-        val projection = arrayOf(MediaStore.MediaColumns._ID)
+        val projection = arrayOf(
+            MediaStore.MediaColumns._ID,
+            MediaStore.MediaColumns.DISPLAY_NAME
+        )
         val sortOrder = "${MediaStore.MediaColumns.DATE_ADDED} DESC"
 
         context.contentResolver.query(
@@ -160,10 +163,12 @@ class BackgroundSettingsService @Inject constructor(
             sortOrder
         )?.use { cursor ->
             val idColumn = cursor.getColumnIndexOrThrow(MediaStore.MediaColumns._ID)
+            val nameColumn = cursor.getColumnIndex(MediaStore.MediaColumns.DISPLAY_NAME)
             while (cursor.moveToNext()) {
                 val id = cursor.getLong(idColumn)
                 val contentUri = ContentUris.withAppendedId(collectionUri, id)
-                output.add(MediaItemModel(contentUri, mediaType, contentUri.toString()))
+                val name = if (nameColumn >= 0) cursor.getString(nameColumn).orEmpty() else ""
+                output.add(MediaItemModel(contentUri, mediaType, contentUri.toString(), name))
             }
         }
     }

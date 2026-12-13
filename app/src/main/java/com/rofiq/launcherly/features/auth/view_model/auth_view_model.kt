@@ -22,14 +22,19 @@ class AuthViewModel @Inject constructor(
 
     fun checkLogin() {
         val current = gateway.currentUser()
-        _authState.value = if (current != null) {
-            AuthAuthenticated(current)
-        } else {
-            AuthUnauthenticated(
+        _authState.value = when {
+            current != null -> AuthAuthenticated(current)
+            gateway.isGuestMode() -> AuthGuest
+            else -> AuthUnauthenticated(
                 message = INITIAL_SIGN_IN_PROMPT,
                 eventId = errorCounter.incrementAndGet()
             )
         }
+    }
+
+    fun continueAsGuest() {
+        gateway.enterGuestMode()
+        _authState.value = AuthGuest
     }
 
     fun signInWithGoogleIdToken(idToken: String) {
@@ -65,6 +70,7 @@ class AuthViewModel @Inject constructor(
     }
 
     fun signOut() {
+        gateway.exitGuestMode()
         gateway.signOut()
         _authState.value = AuthUnauthenticated(
             message = "Signed out",

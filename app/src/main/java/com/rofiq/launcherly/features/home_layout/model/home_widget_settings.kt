@@ -8,6 +8,7 @@ enum class LauncherThemeStyle(val label: String, val subtitle: String) {
     FIRE_TV("Fire TV", "Amazon Fire OS dark cinema UI");
 
     fun next(): LauncherThemeStyle = entries[(ordinal + 1) % entries.size]
+    fun prev(): LauncherThemeStyle = entries[(ordinal - 1 + entries.size) % entries.size]
 }
 
 enum class ClockWidgetStyle(val label: String, val subtitle: String) {
@@ -18,6 +19,7 @@ enum class ClockWidgetStyle(val label: String, val subtitle: String) {
     AMBIENT_ACCENT("Ambient Bar", "Vertical glow bar & tabular time");
 
     fun next(): ClockWidgetStyle = entries[(ordinal + 1) % entries.size]
+    fun prev(): ClockWidgetStyle = entries[(ordinal - 1 + entries.size) % entries.size]
 }
 
 enum class DateWidgetStyle(val label: String, val subtitle: String) {
@@ -27,6 +29,7 @@ enum class DateWidgetStyle(val label: String, val subtitle: String) {
     HIDDEN("Hidden", "Show clock only");
 
     fun next(): DateWidgetStyle = entries[(ordinal + 1) % entries.size]
+    fun prev(): DateWidgetStyle = entries[(ordinal - 1 + entries.size) % entries.size]
 }
 
 enum class ClockWidgetPosition(val label: String) {
@@ -36,6 +39,7 @@ enum class ClockWidgetPosition(val label: String) {
     CENTER("Center Hero");
 
     fun next(): ClockWidgetPosition = entries[(ordinal + 1) % entries.size]
+    fun prev(): ClockWidgetPosition = entries[(ordinal - 1 + entries.size) % entries.size]
 }
 
 enum class MenuRowStyle(val label: String, val subtitle: String) {
@@ -47,6 +51,7 @@ enum class MenuRowStyle(val label: String, val subtitle: String) {
     FIRE_TV_BANNER("Fire TV Tiles", "Wide 16:9 full-bleed cinema tiles");
 
     fun next(): MenuRowStyle = entries[(ordinal + 1) % entries.size]
+    fun prev(): MenuRowStyle = entries[(ordinal - 1 + entries.size) % entries.size]
 }
 
 enum class MenuRowPosition(val label: String) {
@@ -56,6 +61,7 @@ enum class MenuRowPosition(val label: String) {
     TOP_BELOW_BAR("Top");
 
     fun next(): MenuRowPosition = entries[(ordinal + 1) % entries.size]
+    fun prev(): MenuRowPosition = entries[(ordinal - 1 + entries.size) % entries.size]
 }
 
 @Immutable

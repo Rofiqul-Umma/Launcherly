@@ -1,8 +1,8 @@
 package com.rofiq.launcherly
 
 import androidx.compose.ui.text.font.FontWeight
+import com.rofiq.launcherly.common.text_style.GoogleSansFlexFontFamily
 import com.rofiq.launcherly.common.text_style.OneUiSansFontFamily
-import com.rofiq.launcherly.common.text_style.RobotoFontFamily
 import com.rofiq.launcherly.common.text_style.materialTypographyForTheme
 import com.rofiq.launcherly.common.text_style.tvFontFamilyForTheme
 import com.rofiq.launcherly.common.text_style.tvTypographyTokensForTheme
@@ -15,19 +15,19 @@ class TvTypographyTest {
 
     @Test
     fun tvFontFamilyForTheme_mapsThemesToExpectedFontFamilies() {
-        assertNotEquals(RobotoFontFamily, OneUiSansFontFamily)
-        assertEquals(RobotoFontFamily, tvFontFamilyForTheme(LauncherThemeStyle.GLASSMORPHISM))
+        assertNotEquals(GoogleSansFlexFontFamily, OneUiSansFontFamily)
+        assertEquals(GoogleSansFlexFontFamily, tvFontFamilyForTheme(LauncherThemeStyle.GLASSMORPHISM))
         assertEquals(OneUiSansFontFamily, tvFontFamilyForTheme(LauncherThemeStyle.TIZEN_OS))
-        assertEquals(RobotoFontFamily, tvFontFamilyForTheme(LauncherThemeStyle.FIRE_TV))
+        assertEquals(GoogleSansFlexFontFamily, tvFontFamilyForTheme(LauncherThemeStyle.FIRE_TV))
     }
 
     @Test
     fun tvTypographyTokensForTheme_appliesActiveFontFamilyToAllTokens() {
         val glassTokens = tvTypographyTokensForTheme(LauncherThemeStyle.GLASSMORPHISM)
-        assertEquals(RobotoFontFamily, glassTokens.headerLarge.fontFamily)
-        assertEquals(RobotoFontFamily, glassTokens.bodyLarge.fontFamily)
-        assertEquals(RobotoFontFamily, glassTokens.bodyRegular.fontFamily)
-        assertEquals(RobotoFontFamily, glassTokens.bodySmall.fontFamily)
+        assertEquals(GoogleSansFlexFontFamily, glassTokens.headerLarge.fontFamily)
+        assertEquals(GoogleSansFlexFontFamily, glassTokens.bodyLarge.fontFamily)
+        assertEquals(GoogleSansFlexFontFamily, glassTokens.bodyRegular.fontFamily)
+        assertEquals(GoogleSansFlexFontFamily, glassTokens.bodySmall.fontFamily)
 
         val tizenTokens = tvTypographyTokensForTheme(LauncherThemeStyle.TIZEN_OS)
         assertEquals(OneUiSansFontFamily, tizenTokens.headerLarge.fontFamily)
@@ -36,7 +36,7 @@ class TvTypographyTest {
         assertEquals(OneUiSansFontFamily, tizenTokens.bodySmall.fontFamily)
 
         val fireTvTokens = tvTypographyTokensForTheme(LauncherThemeStyle.FIRE_TV)
-        assertEquals(RobotoFontFamily, fireTvTokens.headerLarge.fontFamily)
+        assertEquals(GoogleSansFlexFontFamily, fireTvTokens.headerLarge.fontFamily)
         assertEquals(FontWeight.SemiBold, fireTvTokens.headerLarge.fontWeight)
         assertEquals(FontWeight.Medium, fireTvTokens.bodyLarge.fontWeight)
     }
@@ -44,12 +44,12 @@ class TvTypographyTest {
     @Test
     fun materialTypographyForTheme_appliesActiveFontFamilyAcrossMaterialSlots() {
         val glassTypography = materialTypographyForTheme(LauncherThemeStyle.GLASSMORPHISM)
-        assertEquals(RobotoFontFamily, glassTypography.displayLarge.fontFamily)
-        assertEquals(RobotoFontFamily, glassTypography.headlineMedium.fontFamily)
-        assertEquals(RobotoFontFamily, glassTypography.titleMedium.fontFamily)
-        assertEquals(RobotoFontFamily, glassTypography.bodyLarge.fontFamily)
-        assertEquals(RobotoFontFamily, glassTypography.bodyMedium.fontFamily)
-        assertEquals(RobotoFontFamily, glassTypography.labelSmall.fontFamily)
+        assertEquals(GoogleSansFlexFontFamily, glassTypography.displayLarge.fontFamily)
+        assertEquals(GoogleSansFlexFontFamily, glassTypography.headlineMedium.fontFamily)
+        assertEquals(GoogleSansFlexFontFamily, glassTypography.titleMedium.fontFamily)
+        assertEquals(GoogleSansFlexFontFamily, glassTypography.bodyLarge.fontFamily)
+        assertEquals(GoogleSansFlexFontFamily, glassTypography.bodyMedium.fontFamily)
+        assertEquals(GoogleSansFlexFontFamily, glassTypography.labelSmall.fontFamily)
 
         val tizenTypography = materialTypographyForTheme(LauncherThemeStyle.TIZEN_OS)
         assertEquals(OneUiSansFontFamily, tizenTypography.displayLarge.fontFamily)
@@ -60,7 +60,7 @@ class TvTypographyTest {
         assertEquals(OneUiSansFontFamily, tizenTypography.labelSmall.fontFamily)
 
         val fireTvTypography = materialTypographyForTheme(LauncherThemeStyle.FIRE_TV)
-        assertEquals(RobotoFontFamily, fireTvTypography.displayLarge.fontFamily)
-        assertEquals(RobotoFontFamily, fireTvTypography.bodyLarge.fontFamily)
+        assertEquals(GoogleSansFlexFontFamily, fireTvTypography.displayLarge.fontFamily)
+        assertEquals(GoogleSansFlexFontFamily, fireTvTypography.bodyLarge.fontFamily)
     }
 }

@@ -9,19 +9,25 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AddToQueue
@@ -29,7 +35,6 @@ import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -58,9 +63,10 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.graphics.scale
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.navigation.NavController
@@ -76,38 +82,40 @@ import com.rofiq.launcherly.common.input.onTvConfirm
 import com.rofiq.launcherly.common.input.requestFocusSafely
 import com.rofiq.launcherly.common.text_style.TVTypography
 import com.rofiq.launcherly.common.widgets.FocusTileProgressIndicator
+import com.rofiq.launcherly.common.widgets.TvSettingsScreenShell
 import com.rofiq.launcherly.features.background_settings.model.BackgroundSetting
 import com.rofiq.launcherly.features.background_settings.model.BackgroundType
 import com.rofiq.launcherly.features.background_settings.view_model.BackgroundSettingsLoaded
 import com.rofiq.launcherly.features.background_settings.view_model.BackgroundSettingsLoading
 import com.rofiq.launcherly.features.background_settings.view_model.BackgroundSettingsViewModel
 import com.rofiq.launcherly.features.generate_video_thumbnails.view_model.GenerateVideoThumbnailsViewModel
-import com.rofiq.launcherly.features.guided_settings.view.GuidedStepLayout
+import com.rofiq.launcherly.features.home_layout.model.LauncherThemeStyle
+import com.rofiq.launcherly.features.home_layout.view_model.HomeWidgetSettingsViewModel
 import com.rofiq.launcherly.utils.GoogleDriveUtils
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
-// Grid previews are small 16:9 cards, so decode Drive images down to this size
-// instead of their full resolution. A full-res decode per visible card is what
-// OOMs low-RAM TV boxes; ~512x288 is plenty for a preview thumbnail.
 private const val PREVIEW_WIDTH_PX = 384
 private const val PREVIEW_HEIGHT_PX = 216
 private const val PALETTE_SAMPLE_SIZE = 32
+private const val ADD_LOCAL_KEY = "add_local"
 
 private val bgColorCache = LruCache<String, Int>(64)
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun BackgroundSettingsStep(
     navController: NavController,
-    backgroundVM: BackgroundSettingsViewModel = hiltViewModel()
+    backgroundVM: BackgroundSettingsViewModel = hiltViewModel(),
+    homeWidgetSettingsVM: HomeWidgetSettingsViewModel = hiltViewModel(),
 ) {
     val backgroundState by backgroundVM.backgroundSettingsState.collectAsState()
+    val widgetSettings by homeWidgetSettingsVM.settings.collectAsState()
     val context = LocalContext.current
 
-    GuidedStepLayout(
+    TvSettingsScreenShell(
         title = "Background Settings",
-        description = "Choose your home screen background",
+        subtitle = "Choose a curated wallpaper, ambient video, or local file",
+        launcherTheme = widgetSettings.launcherTheme
     ) {
         when (val state = backgroundState) {
             is BackgroundSettingsLoading -> {
@@ -123,8 +131,9 @@ fun BackgroundSettingsStep(
                 BackgroundGrid(
                     backgrounds = state.availableBackgrounds,
                     currentBackground = state.currentBackground,
+                    launcherTheme = widgetSettings.launcherTheme,
                     onBackgroundSelected = { background ->
-                        if (background.name == "Add Local File") {
+                        if (background.resourcePath == ADD_LOCAL_KEY) {
                             navController.navigate("local_file_picker")
                         } else {
                             backgroundVM.setBackground(background, context)
@@ -135,14 +144,57 @@ fun BackgroundSettingsStep(
             }
 
             else -> {
+                val retryFocusRequester = remember { FocusRequester() }
+                var isRetryFocused by remember { mutableStateOf(false) }
+
+                LaunchedEffect(Unit) {
+                    requestFocusSafely(
+                        focusRequester = retryFocusRequester,
+                        isAlreadyFocused = { isRetryFocused }
+                    )
+                }
+
                 Box(
                     modifier = Modifier.fillMaxSize(),
                     contentAlignment = Alignment.Center
                 ) {
-                    Text(
-                        text = "Error loading backgrounds",
-                        style = TVTypography.BodyLarge.copy(color = TVColors.OnSurface)
-                    )
+                    Column(
+                        horizontalAlignment = Alignment.CenterHorizontally,
+                        verticalArrangement = Arrangement.spacedBy(14.dp)
+                    ) {
+                        Text(
+                            text = "Unable to load backgrounds",
+                            style = TVTypography.BodyLarge.copy(color = TVColors.OnSurface)
+                        )
+                        Box(
+                            contentAlignment = Alignment.Center,
+                            modifier = Modifier
+                                .height(42.dp)
+                                .focusRequester(retryFocusRequester)
+                                .onFocusChanged { isRetryFocused = it.isFocused }
+                                .onTvConfirm { backgroundVM.reloadBackgroundSettings() }
+                                .focusable()
+                                .clip(CircleShape)
+                                .background(
+                                    color = if (isRetryFocused) TVColors.OnSurface else TVColors.SurfaceVariant,
+                                    shape = CircleShape
+                                )
+                                .border(
+                                    width = if (isRetryFocused) 2.dp else 1.dp,
+                                    color = if (isRetryFocused) Color.White else Color.White.copy(alpha = 0.20f),
+                                    shape = CircleShape
+                                )
+                                .padding(horizontal = 22.dp)
+                        ) {
+                            Text(
+                                text = "Retry",
+                                style = TVTypography.BodyRegular.copy(
+                                    color = if (isRetryFocused) TVColors.Background else TVColors.OnSurface,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            )
+                        }
+                    }
                 }
             }
         }
@@ -154,13 +206,17 @@ fun BackgroundGrid(
     backgrounds: List<BackgroundSetting>,
     currentBackground: BackgroundSetting,
     onBackgroundSelected: (BackgroundSetting) -> Unit,
+    launcherTheme: LauncherThemeStyle = LauncherThemeStyle.GLASSMORPHISM,
 ) {
-    val backgroundsPlusAdd = remember(backgrounds) {
-        backgrounds + BackgroundSetting(
-            type = BackgroundType.IMAGE,
-            resourcePath = "add_local",
-            name = "Add Local File"
-        )
+    // Place Local Background first so TV remote users reach device media immediately.
+    val itemsWithLocalFirst = remember(backgrounds) {
+        listOf(
+            BackgroundSetting(
+                type = BackgroundType.IMAGE,
+                resourcePath = ADD_LOCAL_KEY,
+                name = "Local Background"
+            )
+        ) + backgrounds
     }
     val firstItemFocusRequester = remember { FocusRequester() }
     var isFirstItemFocused by remember { mutableStateOf(false) }
@@ -176,21 +232,20 @@ fun BackgroundGrid(
         columns = GridCells.Fixed(3),
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
-        contentPadding = PaddingValues(vertical = 8.dp),
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 32.dp)
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 12.dp),
+        modifier = Modifier.fillMaxSize()
     ) {
         itemsIndexed(
-            items = backgroundsPlusAdd,
+            items = itemsWithLocalFirst,
             key = { _, background -> background.resourcePath }
         ) { index, background ->
             val requester = if (index == 0) firstItemFocusRequester else null
             val firstFocusCallback: ((Boolean) -> Unit)? =
                 if (index == 0) { focused -> isFirstItemFocused = focused } else null
-            if (background.name == "Add Local File") {
+            if (background.resourcePath == ADD_LOCAL_KEY) {
                 AddLocalFileCard(
                     focusRequester = requester,
+                    launcherTheme = launcherTheme,
                     onFirstFocusChanged = firstFocusCallback,
                     onSelected = { onBackgroundSelected(background) }
                 )
@@ -207,7 +262,6 @@ fun BackgroundGrid(
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun BackgroundCard(
     background: BackgroundSetting,
@@ -276,7 +330,7 @@ fun BackgroundCard(
         Card(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(10.dp)
+                .padding(8.dp)
                 .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
                 .onFocusChanged {
                     isFocused = it.isFocused
@@ -298,10 +352,7 @@ fun BackgroundCard(
                     }
                 },
             colors = CardDefaults.cardColors(
-                containerColor = when {
-                    isSelected -> TVColors.OnSurfaceSecondary.copy(alpha = 0.2f)
-                    else -> TVColors.Surface.copy(alpha = 0.6f)
-                }
+                containerColor = TVColors.Surface.copy(alpha = 0.6f)
             ),
             elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
             shape = RoundedCornerShape(12.dp)
@@ -326,43 +377,91 @@ fun BackgroundCard(
                 }
 
                 if (isSelected) {
-                    Box(
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
                         modifier = Modifier
-                            .fillMaxSize()
-                            .background(TVColors.OnSurfaceSecondary.copy(alpha = 0.3f)),
-                        contentAlignment = Alignment.Center
+                            .align(Alignment.TopStart)
+                            .padding(10.dp)
+                            .background(Color(0xFF0B0E14).copy(alpha = 0.84f), CircleShape)
+                            .border(1.dp, Color(0xFF4ADE80).copy(alpha = 0.65f), CircleShape)
+                            .padding(horizontal = 9.dp, vertical = 4.dp)
                     ) {
                         Icon(
                             imageVector = Icons.Default.Check,
-                            contentDescription = "Selected",
-                            tint = TVColors.OnSurface,
-                            modifier = Modifier.size(48.dp)
+                            contentDescription = "Active",
+                            tint = Color(0xFF4ADE80),
+                            modifier = Modifier.size(13.dp)
+                        )
+                        Text(
+                            text = "Active",
+                            style = TVTypography.BodySmall.copy(
+                                color = Color.White,
+                                fontSize = 11.sp,
+                                fontWeight = FontWeight.SemiBold
+                            )
                         )
                     }
                 }
 
-                Box(
-                    modifier = Modifier
-                        .align(Alignment.BottomCenter)
-                        .fillMaxWidth()
-                        .background(TVColors.Surface.copy(alpha = 0.8f))
-                        .padding(8.dp)
-                ) {
-                    Text(
-                        text = background.name,
-                        style = TVTypography.BodySmall.copy(color = TVColors.OnSurface),
-                        textAlign = TextAlign.Center,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                        modifier = Modifier.fillMaxWidth()
-                    )
+                if (background.type == BackgroundType.VIDEO) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        modifier = Modifier
+                            .align(Alignment.TopEnd)
+                            .padding(10.dp)
+                            .background(Color(0xFF0B0E14).copy(alpha = 0.82f), CircleShape)
+                            .border(1.dp, Color.White.copy(alpha = 0.22f), CircleShape)
+                            .padding(horizontal = 8.dp, vertical = 4.dp)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.VideoLibrary,
+                            contentDescription = null,
+                            tint = Color.White,
+                            modifier = Modifier.size(12.dp)
+                        )
+                        Text(
+                            text = "VIDEO",
+                            style = TVTypography.BodySmall.copy(
+                                color = Color.White,
+                                fontSize = 10.sp,
+                                fontWeight = FontWeight.Bold
+                            )
+                        )
+                    }
+                }
+
+                if (isFocused) {
+                    Box(
+                        modifier = Modifier
+                            .align(Alignment.BottomCenter)
+                            .fillMaxWidth()
+                            .background(
+                                Brush.verticalGradient(
+                                    colors = listOf(Color.Transparent, Color.Black.copy(alpha = 0.82f))
+                                )
+                            )
+                            .padding(horizontal = 12.dp, vertical = 8.dp)
+                    ) {
+                        Text(
+                            text = background.name,
+                            style = TVTypography.BodySmall.copy(
+                                color = Color.White,
+                                fontSize = 12.5.sp,
+                                fontWeight = FontWeight.Medium
+                            ),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
                 }
             }
         }
     }
 }
 
-@OptIn(ExperimentalGlideComposeApi::class, ExperimentalMaterial3ExpressiveApi::class)
+@OptIn(ExperimentalGlideComposeApi::class)
 @Composable
 private fun ImageCardContent(
     background: BackgroundSetting,
@@ -473,8 +572,6 @@ private fun VideoCardContent(
     }
 }
 
-// Copies a tiny 32x32 sample bitmap synchronously while Glide still holds the resource,
-// avoiding any race if Glide recycles the pooled bitmap during fast scrolling.
 private fun dominantColorListener(
     onFinished: () -> Unit,
     onColor: (Color) -> Unit,
@@ -520,6 +617,7 @@ fun AddLocalFileCard(
     focusRequester: FocusRequester?,
     onFirstFocusChanged: ((Boolean) -> Unit)? = null,
     onSelected: () -> Unit,
+    launcherTheme: LauncherThemeStyle = LauncherThemeStyle.GLASSMORPHISM,
 ) {
     var isFocused by remember { mutableStateOf(false) }
 
@@ -539,6 +637,12 @@ fun AddLocalFileCard(
         ),
         label = "addCardGlow"
     )
+
+    val containerBg = when {
+        launcherTheme == LauncherThemeStyle.TIZEN_OS -> Color(0xFF1A1E26).copy(alpha = 0.90f)
+        launcherTheme == LauncherThemeStyle.FIRE_TV -> Color(0xFF141922).copy(alpha = 0.92f)
+        else -> TVColors.Surface.copy(alpha = 0.72f)
+    }
 
     Box(
         modifier = Modifier
@@ -576,7 +680,7 @@ fun AddLocalFileCard(
         Card(
             modifier = Modifier
                 .fillMaxSize()
-                .padding(10.dp)
+                .padding(8.dp)
                 .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
                 .onFocusChanged {
                     isFocused = it.isFocused
@@ -584,6 +688,11 @@ fun AddLocalFileCard(
                 }
                 .onTvConfirm(onConfirm = onSelected)
                 .focusable()
+                .border(
+                    width = 1.dp,
+                    color = Color.White.copy(alpha = 0.14f),
+                    shape = RoundedCornerShape(12.dp)
+                )
                 .drawWithContent {
                     drawContent()
                     val alpha = glowAlphaState.value
@@ -597,9 +706,7 @@ fun AddLocalFileCard(
                         )
                     }
                 },
-            colors = CardDefaults.cardColors(
-                containerColor = TVColors.Surface.copy(alpha = 0.6f)
-            ),
+            colors = CardDefaults.cardColors(containerColor = containerBg),
             elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
             shape = RoundedCornerShape(12.dp)
         ) {
@@ -607,20 +714,31 @@ fun AddLocalFileCard(
                 modifier = Modifier.fillMaxSize(),
                 contentAlignment = Alignment.Center
             ) {
-                Row(
-                    verticalAlignment = Alignment.CenterVertically,
+                Column(
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                     modifier = Modifier.padding(16.dp)
                 ) {
-                    Icon(
-                        imageVector = Icons.Default.AddToQueue,
-                        contentDescription = "Add Local File",
-                        tint = TVColors.OnSurface,
-                        modifier = Modifier.size(32.dp)
-                    )
+                    Box(
+                        contentAlignment = Alignment.Center,
+                        modifier = Modifier
+                            .size(44.dp)
+                            .background(TVColors.SurfaceVariant, CircleShape)
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.AddToQueue,
+                            contentDescription = "Local Background",
+                            tint = TVColors.OnSurface,
+                            modifier = Modifier.size(24.dp)
+                        )
+                    }
                     Text(
                         text = "Local Background",
-                        style = TVTypography.BodyRegular.copy(color = TVColors.OnSurface),
-                        modifier = Modifier.padding(start = 8.dp)
+                        style = TVTypography.BodyRegular.copy(
+                            color = TVColors.OnSurface,
+                            fontSize = 14.sp,
+                            fontWeight = FontWeight.SemiBold
+                        )
                     )
                 }
             }

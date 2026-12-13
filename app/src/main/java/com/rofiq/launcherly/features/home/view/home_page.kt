@@ -1,34 +1,19 @@
 package com.rofiq.launcherly.features.home.view
 
 import androidx.activity.compose.BackHandler
-import androidx.compose.animation.core.Spring
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
-import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.filled.Apps
-import androidx.compose.material.icons.filled.Settings
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.filled.Wifi
-import androidx.compose.material.icons.filled.WifiOff
-import androidx.compose.material3.Icon
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -42,15 +27,11 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.FocusRequester
-import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Shape
-import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.graphics.Shadow
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -62,7 +43,6 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.navigation.NavController
 import com.rofiq.launcherly.common.color.TVColors
-import com.rofiq.launcherly.common.input.onTvConfirm
 import com.rofiq.launcherly.common.input.requestFocusSafely
 import com.rofiq.launcherly.common.text_style.TVTypography
 import com.rofiq.launcherly.common.widgets.FocusTileProgressIndicator
@@ -76,45 +56,28 @@ import com.rofiq.launcherly.features.fetch_date_time.view_model.FetchDateTimeLoa
 import com.rofiq.launcherly.features.fetch_date_time.view_model.FetchDateTimeSuccess
 import com.rofiq.launcherly.features.fetch_date_time.view_model.FetchDateTimeViewModel
 import com.rofiq.launcherly.features.home.view.component.FireTvHomeOverlay
+import com.rofiq.launcherly.features.home.view.component.FireTvObsidian
+import com.rofiq.launcherly.features.home.view.component.HomeCommandBar
+import com.rofiq.launcherly.features.home.view.component.HomeHeroScaffold
 import com.rofiq.launcherly.features.home.view.component.ListApps
 import com.rofiq.launcherly.features.home.view.component.TizenHomeOverlay
-import com.rofiq.launcherly.features.home.view.component.TvChannelsHintPill
-import com.rofiq.launcherly.features.home.view.component.tvChannelItems
+import com.rofiq.launcherly.features.home.view.component.neutralGlassSurface
 import com.rofiq.launcherly.features.home.view_model.HomeEmptyFetchAppsState
 import com.rofiq.launcherly.features.home.view_model.HomeErrorFetchAppsState
 import com.rofiq.launcherly.features.home.view_model.HomeViewModel
-import com.rofiq.launcherly.features.home_layout.model.ClockWidgetPosition
 import com.rofiq.launcherly.features.home_layout.model.ClockWidgetStyle
 import com.rofiq.launcherly.features.home_layout.model.DateWidgetStyle
 import com.rofiq.launcherly.features.home_layout.model.HomeWidgetSettings
 import com.rofiq.launcherly.features.home_layout.model.LauncherThemeStyle
-import com.rofiq.launcherly.features.home_layout.model.MenuRowPosition
 import com.rofiq.launcherly.features.home_layout.view_model.HomeWidgetSettingsViewModel
 import com.rofiq.launcherly.features.tv_channels.view_model.TvChannelsViewModel
 import kotlinx.coroutines.launch
 
-private fun Modifier.neutralGlassSurface(shape: Shape): Modifier = this
-    .clip(shape)
-    .background(
-        brush = Brush.linearGradient(
-            colors = listOf(
-                Color.White.copy(alpha = 0.14f),
-                Color(0xFF141820).copy(alpha = 0.58f),
-                Color(0xFF0E1117).copy(alpha = 0.66f)
-            )
-        ),
-        shape = shape
-    )
-    .border(
-        width = 1.dp,
-        brush = Brush.linearGradient(
-            colors = listOf(
-                Color.White.copy(alpha = 0.30f),
-                Color.White.copy(alpha = 0.08f)
-            )
-        ),
-        shape = shape
-    )
+private val ClockLegibilityShadow = Shadow(
+    color = Color.Black.copy(alpha = 0.65f),
+    offset = Offset(0f, 2f),
+    blurRadius = 8f
+)
 
 @Composable
 fun HomePage(
@@ -205,51 +168,10 @@ fun HomePage(
         }
     }
 
-    val actionCapsule: @Composable () -> Unit = {
-        Row(
-            horizontalArrangement = Arrangement.spacedBy(4.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier
-                .neutralGlassSurface(CircleShape)
-                .padding(4.dp)
-        ) {
-            TopBarLabeledPill(
-                icon = if (showAllApps) Icons.Default.Star else Icons.Default.Apps,
-                label = if (showAllApps) "Favorites" else "All apps",
-                contentDescription = if (showAllApps) "Show favorite apps" else "Show all apps",
-                focusRequester = showAllAppFocusRequester,
-                isFocused = showAllAppsFocus.value,
-                onFocusChanged = { showAllAppsFocus.value = it },
-                onConfirm = { homeVM.toggleShowAllApps() }
-            )
-
-            TopBarCapsuleIconButton(
-                icon = Icons.Default.Settings,
-                contentDescription = "Settings",
-                focusRequester = settingsFocusRequester,
-                isFocused = settingsFocused.value,
-                onFocusChanged = { settingsFocused.value = it },
-                onConfirm = { navController.navigate("guided_settings") }
-            )
-
-            TopBarNetworkPill(
-                isConnected = checkInternetState is CheckInternetIsConnected,
-                focusRequester = wifiFocusRequester,
-                isFocused = wifiFocused.value,
-                onFocusChanged = { wifiFocused.value = it },
-                onConfirm = { deviceManagerVM.openNetworkSettings() }
-            )
-        }
-    }
-
-    val clockHorizontalAlignment = when (widgetSettings.clockPosition) {
-        ClockWidgetPosition.TOP_LEFT -> Alignment.Start
-        ClockWidgetPosition.TOP_CENTER, ClockWidgetPosition.CENTER -> Alignment.CenterHorizontally
-        ClockWidgetPosition.TOP_RIGHT -> Alignment.End
-    }
-
-    val menuCentered = widgetSettings.menuRowPosition == MenuRowPosition.BOTTOM_CENTER ||
-        widgetSettings.menuRowPosition == MenuRowPosition.CENTER_BAND
+    val isFireTv = widgetSettings.launcherTheme == LauncherThemeStyle.FIRE_TV
+    val scrimTint = if (isFireTv) FireTvObsidian else TVColors.BackgroundOverlay
+    val topScrimAlpha = if (isFireTv) 0.78f else 0.65f
+    val bottomScrimAlpha = if (isFireTv) 0.84f else 0.65f
 
     Scaffold(
         containerColor = TVColors.Background,
@@ -266,39 +188,49 @@ fun HomePage(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .background(TVColors.BackgroundOverlay.copy(alpha = 0.25f))
+                        .background(scrimTint.copy(alpha = 0.22f))
                 )
 
-                // Top cinematic scrim for 10ft legibility over bright wallpapers
+                // Single theme-tuned top scrim for 10ft legibility over bright wallpapers
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .height(140.dp)
+                        .height(150.dp)
                         .background(
                             Brush.verticalGradient(
                                 colors = listOf(
-                                    Color.Black.copy(alpha = 0.65f),
+                                    scrimTint.copy(alpha = topScrimAlpha),
+                                    scrimTint.copy(alpha = topScrimAlpha * 0.4f),
                                     Color.Transparent
                                 )
                             )
                         )
                 )
 
-                // Subtle bottom scrim so glass tiles and labels stay crisp over bright wallpapers
+                // Single theme-tuned bottom scrim so glass tiles and labels stay crisp
                 Box(
                     modifier = Modifier
                         .align(Alignment.BottomCenter)
                         .fillMaxWidth()
-                        .height(200.dp)
+                        .height(220.dp)
                         .background(
                             Brush.verticalGradient(
                                 colors = listOf(
                                     Color.Transparent,
-                                    Color.Black.copy(alpha = 0.65f)
+                                    scrimTint.copy(alpha = bottomScrimAlpha * 0.45f),
+                                    scrimTint.copy(alpha = bottomScrimAlpha)
                                 )
                             )
                         )
                 )
+            }
+
+            val onBarFocusChanged: (Int, Boolean) -> Unit = { index, focused ->
+                when (index) {
+                    0 -> showAllAppsFocus.value = focused
+                    1 -> settingsFocused.value = focused
+                    2 -> wifiFocused.value = focused
+                }
             }
 
             when (widgetSettings.launcherTheme) {
@@ -310,13 +242,7 @@ fun HomePage(
                         isConnected = checkInternetState is CheckInternetIsConnected,
                         isRailFocused = isTopBarFocused,
                         toggleAppsFocusRequester = showAllAppFocusRequester,
-                        onRailFocusChanged = { index, focused ->
-                            when (index) {
-                                0 -> showAllAppsFocus.value = focused
-                                1 -> settingsFocused.value = focused
-                                2 -> wifiFocused.value = focused
-                            }
-                        },
+                        onRailFocusChanged = onBarFocusChanged,
                         onToggleShowAllApps = { homeVM.toggleShowAllApps() },
                         onOpenSettings = { navController.navigate("guided_settings") },
                         onOpenNetwork = { deviceManagerVM.openNetworkSettings() },
@@ -332,7 +258,8 @@ fun HomePage(
                         channelsListState = channelsListState,
                         dockFocusRequester = dockFocusRequester,
                         onOpenProgram = { program -> tvChannelsVM.openProgram(program) },
-                        onChannelFocusChanged = { isChannelFocused = it }
+                        onChannelFocusChanged = { isChannelFocused = it },
+                        onOpenFavoritesSettings = { navController.navigate("favorite_apps_settings") }
                     )
                 }
 
@@ -344,13 +271,9 @@ fun HomePage(
                         isConnected = checkInternetState is CheckInternetIsConnected,
                         isBarFocused = isTopBarFocused,
                         toggleAppsFocusRequester = showAllAppFocusRequester,
-                        onBarFocusChanged = { index, focused ->
-                            when (index) {
-                                0 -> showAllAppsFocus.value = focused
-                                1 -> settingsFocused.value = focused
-                                2 -> wifiFocused.value = focused
-                            }
-                        },
+                        settingsFocusRequester = settingsFocusRequester,
+                        wifiFocusRequester = wifiFocusRequester,
+                        onBarFocusChanged = onBarFocusChanged,
                         onToggleShowAllApps = { homeVM.toggleShowAllApps() },
                         onOpenSettings = { navController.navigate("guided_settings") },
                         onOpenNetwork = { deviceManagerVM.openNetworkSettings() },
@@ -366,279 +289,66 @@ fun HomePage(
                         channelsListState = channelsListState,
                         dockFocusRequester = dockFocusRequester,
                         onOpenProgram = { program -> tvChannelsVM.openProgram(program) },
-                        onChannelFocusChanged = { isChannelFocused = it }
+                        onChannelFocusChanged = { isChannelFocused = it },
+                        onOpenFavoritesSettings = { navController.navigate("favorite_apps_settings") }
                     )
                 }
 
                 LauncherThemeStyle.GLASSMORPHISM -> {
                     val horizontalSafeInset = 48.dp
-                    val heroContent: @Composable (Modifier) -> Unit = { heroModifier ->
-                        GlassmorphismHeroContent(
-                            homeVM = homeVM,
-                            dateTimeVM = dateTimeVM,
-                            clockSettingsVM = clockSettingsVM,
-                            widgetSettings = widgetSettings,
-                            clockHorizontalAlignment = clockHorizontalAlignment,
-                            menuCentered = menuCentered,
-                            isTopBarFocused = isTopBarFocused,
-                            horizontalSafeInset = horizontalSafeInset,
-                            channelCount = visibleChannels.size,
-                            dockFocusRequester = dockFocusRequester,
-                            actionCapsule = actionCapsule,
-                            modifier = heroModifier
-                        )
-                    }
-
-                    if (visibleChannels.isEmpty()) {
-                        heroContent(Modifier.fillMaxSize())
-                    } else {
-                        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-                            val viewportHeight = maxHeight
-                            LazyColumn(
-                                state = channelsListState,
-                                modifier = Modifier.fillMaxSize()
-                            ) {
-                                item(key = "glassmorphism_hero") {
-                                    heroContent(
-                                        Modifier
-                                            .fillMaxWidth()
-                                            .height(viewportHeight)
-                                    )
-                                }
-                                tvChannelItems(
-                                    visibleChannels = visibleChannels,
-                                    launcherTheme = LauncherThemeStyle.GLASSMORPHISM,
-                                    startPadding = horizontalSafeInset,
-                                    endPadding = horizontalSafeInset,
-                                    onProgramClick = { program -> tvChannelsVM.openProgram(program) },
-                                    onCardFocusChanged = { isChannelFocused = it }
-                                )
-                            }
-                        }
-                    }
+                    HomeHeroScaffold(
+                        widgetSettings = widgetSettings,
+                        launcherTheme = LauncherThemeStyle.GLASSMORPHISM,
+                        startInset = horizontalSafeInset,
+                        endInset = horizontalSafeInset,
+                        visibleChannels = visibleChannels,
+                        channelsListState = channelsListState,
+                        heroKey = "glassmorphism_hero",
+                        topBarContent = {
+                            HomeCommandBar(
+                                showAllApps = showAllApps,
+                                isConnected = checkInternetState is CheckInternetIsConnected,
+                                isFireTvStyle = false,
+                                toggleAppsFocusRequester = showAllAppFocusRequester,
+                                settingsFocusRequester = settingsFocusRequester,
+                                wifiFocusRequester = wifiFocusRequester,
+                                onItemFocusChanged = onBarFocusChanged,
+                                onToggleShowAllApps = { homeVM.toggleShowAllApps() },
+                                onOpenSettings = { navController.navigate("guided_settings") },
+                                onOpenNetwork = { deviceManagerVM.openNetworkSettings() }
+                            )
+                        },
+                        clockWidget = { hAlign ->
+                            ClockAndDateSection(
+                                dateTimeVM = dateTimeVM,
+                                clockSettingsVM = clockSettingsVM,
+                                widgetSettings = widgetSettings,
+                                horizontalAlignment = hAlign
+                            )
+                        },
+                        appShelf = { centered ->
+                            ListApps(
+                                homeVM = homeVM,
+                                allowInitialFocus = !isTopBarFocused,
+                                menuRowStyle = widgetSettings.menuRowStyle,
+                                centered = centered,
+                                startContentPadding = horizontalSafeInset,
+                                endContentPadding = horizontalSafeInset,
+                                firstItemFocusRequester = dockFocusRequester,
+                                loadingColor = widgetSettings.launcherTheme.homeAccentColor,
+                                showAllApps = showAllApps,
+                                onOpenFavoritesSettings = { navController.navigate("favorite_apps_settings") },
+                                onSwitchToAllApps = { homeVM.setShowAllApps(true) },
+                                onRetry = { homeVM.refreshApps() }
+                            )
+                        },
+                        onOpenProgram = { program -> tvChannelsVM.openProgram(program) },
+                        onChannelFocusChanged = { isChannelFocused = it },
+                        modifier = Modifier.fillMaxSize()
+                    )
                 }
             }
         }
-    }
-}
-
-@Composable
-private fun GlassmorphismHeroContent(
-    homeVM: HomeViewModel,
-    dateTimeVM: FetchDateTimeViewModel,
-    clockSettingsVM: ClockSettingsViewModel,
-    widgetSettings: HomeWidgetSettings,
-    clockHorizontalAlignment: Alignment.Horizontal,
-    menuCentered: Boolean,
-    isTopBarFocused: Boolean,
-    horizontalSafeInset: androidx.compose.ui.unit.Dp,
-    channelCount: Int,
-    dockFocusRequester: FocusRequester,
-    actionCapsule: @Composable () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    Box(modifier = modifier) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(top = 28.dp, bottom = 24.dp)
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = horizontalSafeInset)
-                    .testTag("home_top_bar")
-            ) {
-                when (widgetSettings.clockPosition) {
-                    ClockWidgetPosition.TOP_LEFT -> {
-                        Box(modifier = Modifier.align(Alignment.CenterStart)) {
-                            ClockAndDateSection(
-                                dateTimeVM = dateTimeVM,
-                                clockSettingsVM = clockSettingsVM,
-                                widgetSettings = widgetSettings,
-                                horizontalAlignment = clockHorizontalAlignment
-                            )
-                        }
-                        Box(modifier = Modifier.align(Alignment.CenterEnd)) {
-                            actionCapsule()
-                        }
-                    }
-
-                    ClockWidgetPosition.TOP_CENTER -> {
-                        Box(modifier = Modifier.align(Alignment.Center)) {
-                            ClockAndDateSection(
-                                dateTimeVM = dateTimeVM,
-                                clockSettingsVM = clockSettingsVM,
-                                widgetSettings = widgetSettings,
-                                horizontalAlignment = clockHorizontalAlignment
-                            )
-                        }
-                        Box(modifier = Modifier.align(Alignment.CenterEnd)) {
-                            actionCapsule()
-                        }
-                    }
-
-                    ClockWidgetPosition.TOP_RIGHT -> {
-                        Box(modifier = Modifier.align(Alignment.CenterStart)) {
-                            actionCapsule()
-                        }
-                        Box(modifier = Modifier.align(Alignment.CenterEnd)) {
-                            ClockAndDateSection(
-                                dateTimeVM = dateTimeVM,
-                                clockSettingsVM = clockSettingsVM,
-                                widgetSettings = widgetSettings,
-                                horizontalAlignment = clockHorizontalAlignment
-                            )
-                        }
-                    }
-
-                    ClockWidgetPosition.CENTER -> {
-                        Box(modifier = Modifier.align(Alignment.CenterEnd)) {
-                            actionCapsule()
-                        }
-                    }
-                }
-            }
-
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-            ) {
-                if (widgetSettings.clockPosition == ClockWidgetPosition.CENTER) {
-                    when (widgetSettings.menuRowPosition) {
-                        MenuRowPosition.CENTER_BAND -> {
-                            Column(
-                                modifier = Modifier
-                                    .align(Alignment.Center)
-                                    .fillMaxWidth(),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(24.dp)
-                            ) {
-                                Box(
-                                    modifier = Modifier.padding(horizontal = horizontalSafeInset)
-                                ) {
-                                    ClockAndDateSection(
-                                        dateTimeVM = dateTimeVM,
-                                        clockSettingsVM = clockSettingsVM,
-                                        widgetSettings = widgetSettings,
-                                        horizontalAlignment = Alignment.CenterHorizontally
-                                    )
-                                }
-                                ListApps(
-                                    homeVM = homeVM,
-                                    allowInitialFocus = !isTopBarFocused,
-                                    menuRowStyle = widgetSettings.menuRowStyle,
-                                    centered = true,
-                                    startContentPadding = horizontalSafeInset,
-                                    endContentPadding = horizontalSafeInset,
-                                    firstItemFocusRequester = dockFocusRequester
-                                )
-                            }
-                        }
-
-                        MenuRowPosition.TOP_BELOW_BAR -> {
-                            Box(
-                                modifier = Modifier
-                                    .align(Alignment.TopStart)
-                                    .fillMaxWidth()
-                                    .padding(top = 12.dp)
-                            ) {
-                                ListApps(
-                                    homeVM = homeVM,
-                                    allowInitialFocus = !isTopBarFocused,
-                                    menuRowStyle = widgetSettings.menuRowStyle,
-                                    centered = false,
-                                    startContentPadding = horizontalSafeInset,
-                                    endContentPadding = horizontalSafeInset,
-                                    firstItemFocusRequester = dockFocusRequester
-                                )
-                            }
-                            Box(
-                                modifier = Modifier
-                                    .align(Alignment.BottomCenter)
-                                    .padding(horizontal = horizontalSafeInset)
-                                    .padding(bottom = 36.dp)
-                            ) {
-                                ClockAndDateSection(
-                                    dateTimeVM = dateTimeVM,
-                                    clockSettingsVM = clockSettingsVM,
-                                    widgetSettings = widgetSettings,
-                                    horizontalAlignment = Alignment.CenterHorizontally
-                                )
-                            }
-                        }
-
-                        MenuRowPosition.BOTTOM_LEFT, MenuRowPosition.BOTTOM_CENTER -> {
-                            Box(
-                                modifier = Modifier
-                                    .align(Alignment.Center)
-                                    .padding(horizontal = horizontalSafeInset)
-                                    .padding(bottom = 84.dp)
-                            ) {
-                                ClockAndDateSection(
-                                    dateTimeVM = dateTimeVM,
-                                    clockSettingsVM = clockSettingsVM,
-                                    widgetSettings = widgetSettings,
-                                    horizontalAlignment = Alignment.CenterHorizontally
-                                )
-                            }
-                            Box(
-                                modifier = Modifier
-                                    .align(
-                                        if (menuCentered) Alignment.BottomCenter else Alignment.BottomStart
-                                    )
-                                    .fillMaxWidth()
-                            ) {
-                                ListApps(
-                                    homeVM = homeVM,
-                                    allowInitialFocus = !isTopBarFocused,
-                                    menuRowStyle = widgetSettings.menuRowStyle,
-                                    centered = menuCentered,
-                                    startContentPadding = horizontalSafeInset,
-                                    endContentPadding = horizontalSafeInset,
-                                    firstItemFocusRequester = dockFocusRequester
-                                )
-                            }
-                        }
-                    }
-                } else {
-                    val rowAlignment = when (widgetSettings.menuRowPosition) {
-                        MenuRowPosition.BOTTOM_LEFT -> Alignment.BottomStart
-                        MenuRowPosition.BOTTOM_CENTER -> Alignment.BottomCenter
-                        MenuRowPosition.CENTER_BAND -> Alignment.Center
-                        MenuRowPosition.TOP_BELOW_BAR -> Alignment.TopStart
-                    }
-                    val extraTopPadding =
-                        if (widgetSettings.menuRowPosition == MenuRowPosition.TOP_BELOW_BAR) 12.dp else 0.dp
-                    Box(
-                        modifier = Modifier
-                            .align(rowAlignment)
-                            .fillMaxWidth()
-                            .padding(top = extraTopPadding)
-                    ) {
-                        ListApps(
-                            homeVM = homeVM,
-                            allowInitialFocus = !isTopBarFocused,
-                            menuRowStyle = widgetSettings.menuRowStyle,
-                            centered = menuCentered,
-                            startContentPadding = horizontalSafeInset,
-                            endContentPadding = horizontalSafeInset,
-                            firstItemFocusRequester = dockFocusRequester
-                        )
-                    }
-                }
-            }
-        }
-
-        TvChannelsHintPill(
-            channelCount = channelCount,
-            launcherTheme = LauncherThemeStyle.GLASSMORPHISM,
-            modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(bottom = 8.dp)
-        )
     }
 }
 
@@ -673,21 +383,24 @@ private fun ClockAndDateSection(
                     color = TVColors.OnSurface,
                     fontSize = 42.sp,
                     fontWeight = FontWeight.Light,
-                    letterSpacing = (-0.5).sp
+                    letterSpacing = (-0.5).sp,
+                    shadow = ClockLegibilityShadow
                 )
 
                 ClockWidgetStyle.GLASS_CARD -> TVTypography.HeaderLarge.copy(
                     color = TVColors.OnSurface,
                     fontSize = 40.sp,
                     fontWeight = FontWeight.Normal,
-                    letterSpacing = (-0.5).sp
+                    letterSpacing = (-0.5).sp,
+                    shadow = ClockLegibilityShadow
                 )
 
                 ClockWidgetStyle.BOLD_HERO -> TVTypography.HeaderLarge.copy(
                     color = TVColors.OnSurface,
                     fontSize = 54.sp,
                     fontWeight = FontWeight.Bold,
-                    letterSpacing = (-1.0).sp
+                    letterSpacing = (-1.0).sp,
+                    shadow = ClockLegibilityShadow
                 )
 
                 ClockWidgetStyle.COMPACT_PILL -> TVTypography.HeaderLarge.copy(
@@ -701,7 +414,8 @@ private fun ClockAndDateSection(
                     fontSize = 48.sp,
                     fontWeight = FontWeight.Medium,
                     letterSpacing = (-1.0).sp,
-                    fontFeatureSettings = "tnum"
+                    fontFeatureSettings = "tnum",
+                    shadow = ClockLegibilityShadow
                 )
             }
 
@@ -784,6 +498,11 @@ private fun ClockTimeAndDateContent(
     dateStyle: DateWidgetStyle,
     horizontalAlignment: Alignment.Horizontal,
 ) {
+    val dateTextStyle = TVTypography.BodyLarge.copy(
+        color = TVColors.OnSurface.copy(alpha = 0.86f),
+        fontSize = 15.sp,
+        shadow = ClockLegibilityShadow
+    )
     if (dateStyle == DateWidgetStyle.INLINE) {
         Row(
             verticalAlignment = Alignment.Bottom,
@@ -792,10 +511,7 @@ private fun ClockTimeAndDateContent(
             Text(text = timeText, style = timeTextStyle)
             Text(
                 text = dateText,
-                style = TVTypography.BodyLarge.copy(
-                    color = TVColors.OnSurfaceVariant,
-                    fontSize = 15.sp
-                ),
+                style = dateTextStyle,
                 modifier = Modifier.padding(bottom = 8.dp)
             )
         }
@@ -806,10 +522,7 @@ private fun ClockTimeAndDateContent(
                 DateWidgetStyle.SUBTITLE -> {
                     Text(
                         text = dateText,
-                        style = TVTypography.BodyLarge.copy(
-                            color = TVColors.OnSurfaceVariant,
-                            fontSize = 15.sp
-                        )
+                        style = dateTextStyle
                     )
                 }
 
@@ -823,7 +536,7 @@ private fun ClockTimeAndDateContent(
                         Text(
                             text = dateText,
                             style = TVTypography.BodySmall.copy(
-                                color = Color.White.copy(alpha = 0.90f),
+                                color = Color.White.copy(alpha = 0.92f),
                                 fontSize = 13.sp
                             )
                         )
@@ -877,10 +590,11 @@ private fun AmbientAccentClockWidget(
                     Text(
                         text = spaceSplit.second,
                         style = TVTypography.BodySmall.copy(
-                            color = Color.White.copy(alpha = 0.68f),
+                            color = Color.White.copy(alpha = 0.78f),
                             fontSize = 13.sp,
                             fontWeight = FontWeight.Medium,
-                            letterSpacing = 0.6.sp
+                            letterSpacing = 0.6.sp,
+                            shadow = ClockLegibilityShadow
                         ),
                         modifier = Modifier.padding(top = 10.dp)
                     )
@@ -889,8 +603,9 @@ private fun AmbientAccentClockWidget(
                     Text(
                         text = "·  $dateText",
                         style = TVTypography.BodyLarge.copy(
-                            color = TVColors.OnSurfaceVariant,
-                            fontSize = 14.sp
+                            color = TVColors.OnSurface.copy(alpha = 0.86f),
+                            fontSize = 14.sp,
+                            shadow = ClockLegibilityShadow
                         ),
                         modifier = Modifier.padding(start = 6.dp, top = 7.dp)
                     )
@@ -901,8 +616,9 @@ private fun AmbientAccentClockWidget(
                     Text(
                         text = dateText,
                         style = TVTypography.BodyLarge.copy(
-                            color = TVColors.OnSurfaceVariant,
-                            fontSize = 14.sp
+                            color = TVColors.OnSurface.copy(alpha = 0.86f),
+                            fontSize = 14.sp,
+                            shadow = ClockLegibilityShadow
                         )
                     )
                 }
@@ -917,7 +633,7 @@ private fun AmbientAccentClockWidget(
                         Text(
                             text = dateText,
                             style = TVTypography.BodySmall.copy(
-                                color = Color.White.copy(alpha = 0.90f),
+                                color = Color.White.copy(alpha = 0.92f),
                                 fontSize = 13.sp
                             )
                         )
@@ -927,147 +643,5 @@ private fun AmbientAccentClockWidget(
                 DateWidgetStyle.INLINE, DateWidgetStyle.HIDDEN -> {}
             }
         }
-    }
-}
-
-@Composable
-private fun TopBarLabeledPill(
-    icon: ImageVector,
-    label: String,
-    contentDescription: String,
-    focusRequester: FocusRequester,
-    isFocused: Boolean,
-    onFocusChanged: (Boolean) -> Unit,
-    onConfirm: () -> Unit,
-) {
-    val scaleState = animateFloatAsState(
-        targetValue = if (isFocused) 1.06f else 1f,
-        animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow),
-        label = "TopBarPillScale"
-    )
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
-        modifier = Modifier
-            .height(36.dp)
-            .graphicsLayer {
-                val s = scaleState.value
-                scaleX = s
-                scaleY = s
-            }
-            .focusRequester(focusRequester)
-            .onFocusChanged { onFocusChanged(it.isFocused) }
-            .onTvConfirm(onConfirm = onConfirm)
-            .focusable()
-            .background(
-                color = if (isFocused) TVColors.OnSurface else Color.Transparent,
-                shape = CircleShape
-            )
-            .padding(horizontal = 14.dp)
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = contentDescription,
-            modifier = Modifier.size(18.dp),
-            tint = if (isFocused) TVColors.Background else TVColors.OnSurface
-        )
-        Text(
-            text = label,
-            color = if (isFocused) TVColors.Background else TVColors.OnSurface,
-            fontSize = 13.sp,
-            fontWeight = FontWeight.Medium,
-            maxLines = 1
-        )
-    }
-}
-
-@Composable
-private fun TopBarCapsuleIconButton(
-    icon: ImageVector,
-    contentDescription: String,
-    focusRequester: FocusRequester,
-    isFocused: Boolean,
-    onFocusChanged: (Boolean) -> Unit,
-    onConfirm: () -> Unit,
-) {
-    val scaleState = animateFloatAsState(
-        targetValue = if (isFocused) 1.06f else 1f,
-        animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow),
-        label = "TopBarIconScale"
-    )
-    Box(
-        contentAlignment = Alignment.Center,
-        modifier = Modifier
-            .size(36.dp)
-            .graphicsLayer {
-                val s = scaleState.value
-                scaleX = s
-                scaleY = s
-            }
-            .focusRequester(focusRequester)
-            .onFocusChanged { onFocusChanged(it.isFocused) }
-            .onTvConfirm(onConfirm = onConfirm)
-            .focusable()
-            .background(
-                color = if (isFocused) TVColors.OnSurface else Color.Transparent,
-                shape = CircleShape
-            )
-    ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = contentDescription,
-            modifier = Modifier.size(20.dp),
-            tint = if (isFocused) TVColors.Background else TVColors.OnSurface
-        )
-    }
-}
-
-@Composable
-private fun TopBarNetworkPill(
-    isConnected: Boolean,
-    focusRequester: FocusRequester,
-    isFocused: Boolean,
-    onFocusChanged: (Boolean) -> Unit,
-    onConfirm: () -> Unit,
-) {
-    val scaleState = animateFloatAsState(
-        targetValue = if (isFocused) 1.06f else 1f,
-        animationSpec = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = Spring.StiffnessMediumLow),
-        label = "TopBarNetScale"
-    )
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(6.dp),
-        modifier = Modifier
-            .height(36.dp)
-            .graphicsLayer {
-                val s = scaleState.value
-                scaleX = s
-                scaleY = s
-            }
-            .focusRequester(focusRequester)
-            .onFocusChanged { onFocusChanged(it.isFocused) }
-            .onTvConfirm(onConfirm = onConfirm)
-            .focusable()
-            .background(
-                color = if (isFocused) TVColors.OnSurface else Color.Transparent,
-                shape = CircleShape
-            )
-            .padding(horizontal = 12.dp)
-    ) {
-        Icon(
-            imageVector = if (isConnected) Icons.Default.Wifi else Icons.Default.WifiOff,
-            contentDescription = "Network",
-            modifier = Modifier.size(18.dp),
-            tint = if (isFocused) TVColors.Background else TVColors.OnSurface
-        )
-        Box(
-            modifier = Modifier
-                .size(6.dp)
-                .background(
-                    color = if (isConnected) Color(0xFF4ADE80) else Color(0xFFF87171),
-                    shape = CircleShape
-                )
-        )
     }
 }

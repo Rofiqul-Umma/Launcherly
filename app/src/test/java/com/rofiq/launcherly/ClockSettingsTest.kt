@@ -35,6 +35,31 @@ class ClockSettingsTest {
     }
 
     @Test
+    fun `clock and date styles step backwards cleanly and wrap around`() {
+        var clock = ClockStyle.TWELVE_HOUR
+        val visitedClock = mutableListOf<ClockStyle>()
+        repeat(ClockStyle.entries.size) {
+            visitedClock.add(clock)
+            clock = clock.prev()
+        }
+        assertEquals(
+            listOf(
+                ClockStyle.TWELVE_HOUR,
+                ClockStyle.TWELVE_HOUR_COMPACT,
+                ClockStyle.TWENTY_FOUR_HOUR_SECONDS,
+                ClockStyle.TWENTY_FOUR_HOUR,
+                ClockStyle.TWELVE_HOUR_SECONDS
+            ),
+            visitedClock
+        )
+        assertEquals(ClockStyle.TWELVE_HOUR, clock)
+
+        var date = DateStyle.FULL
+        assertEquals(DateStyle.NUMERIC, date.prev())
+        assertEquals(DateStyle.FULL, date.prev().prev())
+    }
+
+    @Test
     fun `all clock and date patterns format cleanly`() {
         val now = Date()
         ClockStyle.entries.forEach { style ->

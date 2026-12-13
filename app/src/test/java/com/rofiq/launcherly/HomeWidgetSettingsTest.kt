@@ -32,6 +32,13 @@ class HomeWidgetSettingsTest {
         assertCycleWraps(ClockWidgetPosition.entries) { it.next() }
         assertCycleWraps(MenuRowStyle.entries) { it.next() }
         assertCycleWraps(MenuRowPosition.entries) { it.next() }
+
+        assertCycleWraps(LauncherThemeStyle.entries.reversed()) { it.prev() }
+        assertCycleWraps(ClockWidgetStyle.entries.reversed()) { it.prev() }
+        assertCycleWraps(DateWidgetStyle.entries.reversed()) { it.prev() }
+        assertCycleWraps(ClockWidgetPosition.entries.reversed()) { it.prev() }
+        assertCycleWraps(MenuRowStyle.entries.reversed()) { it.prev() }
+        assertCycleWraps(MenuRowPosition.entries.reversed()) { it.prev() }
         assertTrue(LauncherThemeStyle.entries.contains(LauncherThemeStyle.FIRE_TV))
         assertTrue(ClockWidgetStyle.entries.contains(ClockWidgetStyle.AMBIENT_ACCENT))
         assertTrue(MenuRowStyle.entries.contains(MenuRowStyle.TIZEN_SQUIRCLE))

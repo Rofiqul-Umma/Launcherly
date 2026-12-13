@@ -5,6 +5,9 @@ import android.net.Uri
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
@@ -25,6 +28,7 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Code
 import androidx.compose.material.icons.filled.LiveTv
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Security
@@ -33,10 +37,10 @@ import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.Icon
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -45,10 +49,14 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
@@ -58,42 +66,63 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.hilt.navigation.compose.hiltViewModel
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.navigation.NavController
 import com.rofiq.launcherly.common.color.TVColors
 import com.rofiq.launcherly.common.input.onTvConfirm
 import com.rofiq.launcherly.common.input.requestFocusSafely
 import com.rofiq.launcherly.common.text_style.TVTypography
 import com.rofiq.launcherly.common.widgets.FocusTileProgressIndicator
-import com.rofiq.launcherly.features.guided_settings.view.GuidedStepLayout
+import com.rofiq.launcherly.common.widgets.TvSettingsScreenShell
+import com.rofiq.launcherly.common.widgets.TvSettingsToggleBadge
+import com.rofiq.launcherly.features.home_layout.model.LauncherThemeStyle
+import com.rofiq.launcherly.features.home_layout.view_model.HomeWidgetSettingsViewModel
 import com.rofiq.launcherly.features.tv_channels.model.TvChannelRow
 import com.rofiq.launcherly.features.tv_channels.service.TvChannelsService
 import com.rofiq.launcherly.features.tv_channels.view_model.TvChannelsUiState
 import com.rofiq.launcherly.features.tv_channels.view_model.TvChannelsViewModel
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun TvChannelsSettingsPage(
-    navController: NavController,
+    @Suppress("UNUSED_PARAMETER") navController: NavController,
     tvChannelsVM: TvChannelsViewModel = hiltViewModel(),
+    homeWidgetSettingsVM: HomeWidgetSettingsViewModel = hiltViewModel(),
 ) {
     val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     val uiState by tvChannelsVM.uiState.collectAsState()
+    val widgetSettings by homeWidgetSettingsVM.settings.collectAsState()
 
     val permissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission(),
         onResult = { tvChannelsVM.refreshChannels() }
     )
 
+    // Re-scan channels when returning from Android System App Settings.
+    DisposableEffect(lifecycleOwner, tvChannelsVM) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                tvChannelsVM.refreshChannels()
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
+
     LaunchedEffect(Unit) {
         tvChannelsVM.refreshChannels()
     }
 
-    GuidedStepLayout(
+    TvSettingsScreenShell(
         title = "Home Channels",
-        description = "Display rows from SmartTube, YouTube, Plex & other TV apps"
+        subtitle = "Display content rows from SmartTube, YouTube, Plex & other TV apps",
+        launcherTheme = widgetSettings.launcherTheme
     ) {
         TvChannelsSettingsContent(
             uiState = uiState,
+            launcherTheme = widgetSettings.launcherTheme,
             onRequestPermission = {
                 permissionLauncher.launch(TvChannelsService.PERMISSION_READ_TV_LISTINGS)
             },
@@ -113,7 +142,6 @@ fun TvChannelsSettingsPage(
     }
 }
 
-@OptIn(ExperimentalMaterial3ExpressiveApi::class)
 @Composable
 fun TvChannelsSettingsContent(
     uiState: TvChannelsUiState,
@@ -122,6 +150,7 @@ fun TvChannelsSettingsContent(
     onToggleShowOnHome: () -> Unit,
     onRefresh: () -> Unit,
     onToggleChannelVisibility: (String) -> Unit,
+    launcherTheme: LauncherThemeStyle = LauncherThemeStyle.GLASSMORPHISM,
 ) {
     val primaryFocusRequester = remember { FocusRequester() }
     var isPrimaryFocused by remember { mutableStateOf(false) }
@@ -134,87 +163,124 @@ fun TvChannelsSettingsContent(
     }
 
     if (!uiState.hasPermission) {
-        Column(
-            verticalArrangement = Arrangement.spacedBy(16.dp),
+        var showAdvancedAdb by remember { mutableStateOf(false) }
+
+        LazyColumn(
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
             modifier = Modifier
-                .fillMaxWidth(0.75f)
+                .fillMaxWidth()
                 .testTag("tv_channels_permission_view")
         ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(TVColors.Surface.copy(alpha = 0.75f), RoundedCornerShape(16.dp))
-                    .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(16.dp))
-                    .padding(24.dp)
-            ) {
-                Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp)
-                    ) {
-                        Icon(
-                            imageVector = Icons.Default.LiveTv,
-                            contentDescription = null,
-                            tint = TVColors.AccentBlue,
-                            modifier = Modifier.size(28.dp)
-                        )
+            item(key = "permission_header_card") {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth(0.85f)
+                        .background(TVColors.Surface.copy(alpha = 0.78f), RoundedCornerShape(16.dp))
+                        .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(16.dp))
+                        .padding(22.dp)
+                ) {
+                    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp)
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.LiveTv,
+                                contentDescription = null,
+                                tint = TVColors.AccentBlue,
+                                modifier = Modifier.size(26.dp)
+                            )
+                            Text(
+                                text = "TV Channels Permission Required",
+                                style = TVTypography.HeaderLarge.copy(
+                                    color = TVColors.OnSurface,
+                                    fontSize = 20.sp,
+                                    fontWeight = FontWeight.SemiBold
+                                )
+                            )
+                        }
                         Text(
-                            text = "TV Channels Permission Required",
-                            style = TVTypography.HeaderLarge.copy(
-                                color = TVColors.OnSurface,
-                                fontSize = 20.sp,
-                                fontWeight = FontWeight.SemiBold
+                            text = "Allow Launcherly to read Android TV Home Screen Channels so content rows from SmartTube, YouTube, Plex, Kodi, and Watch Next appear below your app dock.",
+                            style = TVTypography.BodyRegular.copy(
+                                color = TVColors.OnSurfaceVariant,
+                                fontSize = 14.sp,
+                                lineHeight = 20.sp
                             )
                         )
                     }
-                    Text(
-                        text = "Allow Launcherly to read Android TV Home Screen Channels so content rows from SmartTube, YouTube, Plex, Kodi, and Watch Next appear below your app dock.",
-                        style = TVTypography.BodyRegular.copy(
-                            color = TVColors.OnSurfaceVariant,
-                            lineHeight = 20.sp
-                        )
-                    )
-                    Text(
-                        text = "ADB option (no root): adb shell pm grant com.rofiq.launcherly android.permission.READ_TV_LISTINGS",
-                        style = TVTypography.BodySmall.copy(
-                            color = TVColors.AccentBlue,
-                            fontFamily = FontFamily.Monospace,
-                            fontSize = 12.sp
-                        )
-                    )
                 }
             }
 
-            ChannelsActionRow(
-                icon = Icons.Default.Security,
-                title = "Grant TV Channels Permission",
-                subtitle = "Prompt Android TV to allow reading TV channels & Watch Next",
-                badgeText = null,
-                badgeActive = false,
-                focusRequester = primaryFocusRequester,
-                onFocusChanged = { isPrimaryFocused = it },
-                onClick = onRequestPermission
-            )
+            item(key = "grant_permission") {
+                ChannelsActionRow(
+                    icon = Icons.Default.Security,
+                    title = "Grant TV Channels Permission",
+                    subtitle = "Prompt Android TV to allow reading TV channels & Watch Next",
+                    badgeText = null,
+                    badgeActive = false,
+                    launcherTheme = launcherTheme,
+                    focusRequester = primaryFocusRequester,
+                    onFocusChanged = { isPrimaryFocused = it },
+                    onClick = onRequestPermission
+                )
+            }
 
-            ChannelsActionRow(
-                icon = Icons.Default.Settings,
-                title = "Open App Settings",
-                subtitle = "Manage permissions manually in Android TV system settings",
-                badgeText = null,
-                badgeActive = false,
-                onClick = onOpenAppSettings
-            )
+            item(key = "open_app_settings") {
+                ChannelsActionRow(
+                    icon = Icons.Default.Settings,
+                    title = "Open App Settings",
+                    subtitle = "Manage permissions manually in Android TV system settings",
+                    badgeText = null,
+                    badgeActive = false,
+                    launcherTheme = launcherTheme,
+                    onClick = onOpenAppSettings
+                )
+            }
+
+            item(key = "advanced_adb_help") {
+                ChannelsActionRow(
+                    icon = Icons.Default.Code,
+                    title = "Advanced: Grant via ADB",
+                    subtitle = if (showAdvancedAdb) "Hide developer command" else "For TV devices that hide the system permission prompt",
+                    badgeText = if (showAdvancedAdb) "Shown" else "Help",
+                    badgeActive = false,
+                    launcherTheme = launcherTheme,
+                    onClick = { showAdvancedAdb = !showAdvancedAdb }
+                )
+            }
+
+            if (showAdvancedAdb) {
+                item(key = "adb_command_box") {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth(0.85f)
+                            .background(Color(0xFF0E131B), RoundedCornerShape(12.dp))
+                            .border(1.dp, TVColors.AccentBlue.copy(alpha = 0.30f), RoundedCornerShape(12.dp))
+                            .padding(16.dp)
+                    ) {
+                        Text(
+                            text = "adb shell pm grant com.rofiq.launcherly android.permission.READ_TV_LISTINGS",
+                            style = TVTypography.BodySmall.copy(
+                                color = TVColors.AccentBlue,
+                                fontFamily = FontFamily.Monospace,
+                                fontSize = 13.sp
+                            )
+                        )
+                    }
+                }
+            }
         }
         return
     }
 
     LazyColumn(
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-        contentPadding = PaddingValues(bottom = 24.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
+        contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         modifier = Modifier
-            .fillMaxWidth(0.75f)
+            .fillMaxWidth()
             .testTag("tv_channels_list")
     ) {
         item(key = "show_on_home_toggle") {
@@ -224,6 +290,7 @@ fun TvChannelsSettingsContent(
                 subtitle = "Scroll down below your app dock to browse content rows",
                 badgeText = if (uiState.settings.showChannelsOnHome) "ON" else "OFF",
                 badgeActive = uiState.settings.showChannelsOnHome,
+                launcherTheme = launcherTheme,
                 focusRequester = primaryFocusRequester,
                 onFocusChanged = { isPrimaryFocused = it },
                 onClick = onToggleShowOnHome
@@ -237,6 +304,7 @@ fun TvChannelsSettingsContent(
                 subtitle = if (uiState.isLoading) "Scanning installed TV apps..." else "Re-scan SmartTube & other Android TV channel providers",
                 badgeText = null,
                 badgeActive = false,
+                launcherTheme = launcherTheme,
                 onClick = onRefresh
             )
         }
@@ -246,7 +314,7 @@ fun TvChannelsSettingsContent(
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
-                        .fillMaxWidth()
+                        .fillMaxWidth(0.85f)
                         .padding(vertical = 24.dp)
                 ) {
                     FocusTileProgressIndicator(color = TVColors.AccentBlue, size = 35.dp)
@@ -256,8 +324,8 @@ fun TvChannelsSettingsContent(
             item(key = "empty_channels_info") {
                 Box(
                     modifier = Modifier
-                        .fillMaxWidth()
-                        .background(TVColors.Surface.copy(alpha = 0.65f), RoundedCornerShape(16.dp))
+                        .fillMaxWidth(0.85f)
+                        .background(TVColors.Surface.copy(alpha = 0.68f), RoundedCornerShape(16.dp))
                         .border(1.dp, Color.White.copy(alpha = 0.12f), RoundedCornerShape(16.dp))
                         .padding(24.dp)
                 ) {
@@ -273,6 +341,7 @@ fun TvChannelsSettingsContent(
                             text = "Open SmartTube (Settings → General → Channels / Recommendations) or other media apps like Plex/YouTube and enable their Home Screen Channels, then choose Refresh Channels above.",
                             style = TVTypography.BodyRegular.copy(
                                 color = TVColors.OnSurfaceVariant,
+                                fontSize = 14.sp,
                                 lineHeight = 20.sp
                             )
                         )
@@ -288,6 +357,7 @@ fun TvChannelsSettingsContent(
                 ChannelToggleRow(
                     channel = channel,
                     isVisible = isVisible,
+                    launcherTheme = launcherTheme,
                     onClick = { onToggleChannelVisibility(channel.channelKey) }
                 )
             }
@@ -299,6 +369,7 @@ fun TvChannelsSettingsContent(
 private fun ChannelToggleRow(
     channel: TvChannelRow,
     isVisible: Boolean,
+    launcherTheme: LauncherThemeStyle,
     onClick: () -> Unit,
 ) {
     val itemCountLabel = if (channel.programs.size == 1) "1 item" else "${channel.programs.size} items"
@@ -308,6 +379,7 @@ private fun ChannelToggleRow(
         subtitle = itemCountLabel,
         badgeText = if (isVisible) "Visible" else "Hidden",
         badgeActive = isVisible,
+        launcherTheme = launcherTheme,
         onClick = onClick
     )
 }
@@ -319,16 +391,63 @@ private fun ChannelsActionRow(
     subtitle: String,
     badgeText: String?,
     badgeActive: Boolean,
+    launcherTheme: LauncherThemeStyle = LauncherThemeStyle.GLASSMORPHISM,
     focusRequester: FocusRequester? = null,
     onFocusChanged: (Boolean) -> Unit = {},
     onClick: () -> Unit,
 ) {
     var isFocused by remember { mutableStateOf(false) }
+    val scaleState = animateFloatAsState(
+        targetValue = if (isFocused) 1.025f else 1f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessMediumLow
+        ),
+        label = "ChannelRowScale"
+    )
+    val borderAlphaState = animateFloatAsState(
+        targetValue = if (isFocused) 1f else 0f,
+        animationSpec = spring(
+            dampingRatio = Spring.DampingRatioNoBouncy,
+            stiffness = Spring.StiffnessMedium
+        ),
+        label = "ChannelRowBorder"
+    )
+
+    val isTizenTheme = launcherTheme == LauncherThemeStyle.TIZEN_OS
+    val isFireTvTheme = launcherTheme == LauncherThemeStyle.FIRE_TV
+    val isOnLightSurface = (isTizenTheme || isFireTvTheme) && isFocused
+
+    val containerColor = when {
+        isOnLightSurface -> Color(0xFFF8FAFC)
+        isTizenTheme -> Color(0xFF1A1E26).copy(alpha = 0.88f)
+        isFireTvTheme -> Color(0xFF141922).copy(alpha = 0.90f)
+        isFocused -> TVColors.SurfaceVariant
+        else -> TVColors.Surface.copy(alpha = 0.72f)
+    }
+    val primaryColor = if (isOnLightSurface) Color(0xFF0B0E14) else TVColors.OnSurface
+    val secondaryColor = if (isOnLightSurface) Color(0xFF474E5A) else TVColors.OnSurfaceVariant
+    val iconBgColor = when {
+        isFireTvTheme && isFocused -> Color(0xFF0B0E14)
+        isTizenTheme && isFocused -> Color(0xFF121418)
+        isFocused -> TVColors.OnSurface
+        else -> TVColors.SurfaceVariant
+    }
+    val iconTint = when {
+        isOnLightSurface -> Color.White
+        isFocused -> TVColors.Background
+        else -> TVColors.OnSurface
+    }
 
     Card(
         modifier = Modifier
-            .fillMaxWidth()
-            .height(74.dp)
+            .fillMaxWidth(0.85f)
+            .height(72.dp)
+            .graphicsLayer {
+                val s = scaleState.value
+                scaleX = s
+                scaleY = s
+            }
             .then(if (focusRequester != null) Modifier.focusRequester(focusRequester) else Modifier)
             .onFocusChanged {
                 isFocused = it.isFocused
@@ -336,16 +455,19 @@ private fun ChannelsActionRow(
             }
             .onTvConfirm(onConfirm = onClick)
             .focusable()
-            .then(
-                if (isFocused) {
-                    Modifier.border(2.dp, Color.White, RoundedCornerShape(14.dp))
-                } else {
-                    Modifier.border(1.dp, Color.White.copy(alpha = 0.10f), RoundedCornerShape(14.dp))
+            .drawWithContent {
+                drawContent()
+                val alpha = borderAlphaState.value
+                if (alpha > 0.01f && !isTizenTheme && !isFireTvTheme) {
+                    val cornerPx = 14.dp.toPx()
+                    drawRoundRect(
+                        color = TVColors.OnSurface.copy(alpha = alpha),
+                        cornerRadius = CornerRadius(cornerPx, cornerPx),
+                        style = Stroke(width = 2.dp.toPx())
+                    )
                 }
-            ),
-        colors = CardDefaults.cardColors(
-            containerColor = if (isFocused) TVColors.SurfaceVariant else TVColors.Surface.copy(alpha = 0.72f)
-        ),
+            },
+        colors = CardDefaults.cardColors(containerColor = containerColor),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.dp),
         shape = RoundedCornerShape(14.dp)
     ) {
@@ -367,14 +489,14 @@ private fun ChannelsActionRow(
                     modifier = Modifier
                         .size(40.dp)
                         .background(
-                            color = if (isFocused) TVColors.OnSurface else TVColors.SurfaceVariant,
+                            color = iconBgColor,
                             shape = CircleShape
                         )
                 ) {
                     Icon(
                         imageVector = icon,
                         contentDescription = title,
-                        tint = if (isFocused) TVColors.Background else TVColors.OnSurface,
+                        tint = iconTint,
                         modifier = Modifier.size(20.dp)
                     )
                 }
@@ -385,7 +507,7 @@ private fun ChannelsActionRow(
                     Text(
                         text = title,
                         style = TVTypography.BodyLarge.copy(
-                            color = TVColors.OnSurface,
+                            color = primaryColor,
                             fontWeight = FontWeight.Medium
                         ),
                         maxLines = 1,
@@ -394,7 +516,7 @@ private fun ChannelsActionRow(
                     Text(
                         text = subtitle,
                         style = TVTypography.BodySmall.copy(
-                            color = TVColors.OnSurfaceVariant,
+                            color = secondaryColor,
                             fontSize = 13.sp
                         ),
                         maxLines = 1,
@@ -404,22 +526,11 @@ private fun ChannelsActionRow(
             }
 
             if (badgeText != null) {
-                Box(
-                    modifier = Modifier
-                        .background(
-                            color = if (badgeActive) Color(0xFF22C55E).copy(alpha = 0.22f) else TVColors.SurfaceVariant,
-                            shape = CircleShape
-                        )
-                        .padding(horizontal = 12.dp, vertical = 4.dp)
-                ) {
-                    Text(
-                        text = badgeText,
-                        style = TVTypography.BodySmall.copy(
-                            color = if (badgeActive) Color(0xFF4ADE80) else TVColors.OnSurfaceVariant,
-                            fontWeight = FontWeight.Bold
-                        )
-                    )
-                }
+                TvSettingsToggleBadge(
+                    text = badgeText,
+                    isActive = badgeActive,
+                    isOnLightSurface = isOnLightSurface
+                )
             }
         }
     }

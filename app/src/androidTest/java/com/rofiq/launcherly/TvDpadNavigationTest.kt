@@ -39,14 +39,17 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.rofiq.launcherly.common.input.onTvConfirm
+import com.rofiq.launcherly.common.text_style.GoogleSansFlexFontFamily
 import com.rofiq.launcherly.common.text_style.OneUiSansFontFamily
 import com.rofiq.launcherly.common.text_style.ProvideTvTypography
-import com.rofiq.launcherly.common.text_style.RobotoFontFamily
 import com.rofiq.launcherly.common.text_style.TVTypography
+import com.rofiq.launcherly.common.widgets.TvConfirmDialog
 import com.rofiq.launcherly.features.background_settings.utils.LocalFileUtils
+import com.rofiq.launcherly.features.clock_settings.model.ClockSettings
+import com.rofiq.launcherly.features.clock_settings.model.ClockStyle
+import com.rofiq.launcherly.features.clock_settings.model.DateStyle
 import com.rofiq.launcherly.features.favorite_apps.view.FavoriteAppsList
 import com.rofiq.launcherly.features.guided_settings.view.GuidedStepLayout
-import com.rofiq.launcherly.features.guided_settings.view.SettingsButtonList
 import com.rofiq.launcherly.features.guided_settings.view.SettingsItem
 import com.rofiq.launcherly.features.guided_settings.view.TwoPaneSettingsContent
 import com.rofiq.launcherly.features.home.model.AppInfoModel
@@ -76,48 +79,42 @@ class TvDpadNavigationTest {
         isFocusable() and hasAnyDescendant(hasText(text))
 
     @Test
-    fun guidedSettings_dpadDownAndUpAcrossAllItems_doesNotCrashAndActivates() {
-        var lastActivated = ""
-        val items = List(6) { idx ->
-            SettingsItem(
-                title = "Setting ${idx + 1}",
-                description = "Description ${idx + 1}",
-                icon = Icons.Default.Settings,
-                action = { lastActivated = "Setting ${idx + 1}" }
+    fun tvConfirmDialog_defaultsFocusToCancel_andSeparatesCancelFromConfirm() {
+        var confirmedCount = 0
+        var dismissedCount = 0
+
+        composeRule.setContent {
+            TvConfirmDialog(
+                title = "Sign out?",
+                message = "Confirm action on TV.",
+                confirmLabel = "Sign Out",
+                isDestructive = true,
+                onConfirm = { confirmedCount++ },
+                onDismiss = { dismissedCount++ }
             )
         }
 
-        composeRule.setContent {
-            GuidedStepLayout(title = "Settings", description = "Test") {
-                SettingsButtonList(items = items)
-            }
-        }
-
+        composeRule.onNodeWithTag("tv_confirm_dialog").assertIsDisplayed()
         composeRule.waitUntil(timeoutMillis = 3_000) {
             runCatching {
-                composeRule.onNode(focusableItemWithText("Setting 1")).assertIsFocused()
+                composeRule.onNodeWithTag("tv_confirm_dialog_cancel").assertIsFocused()
                 true
             }.getOrDefault(false)
         }
 
-        repeat(5) {
-            composeRule.onRoot().performKeyInput { pressKey(Key.DirectionDown) }
-            composeRule.waitForIdle()
-        }
-
-        composeRule.onNode(focusableItemWithText("Setting 6")).assertIsFocused()
-        composeRule.onNode(focusableItemWithText("Setting 6")).performKeyInput {
-            pressKey(Key.DirectionCenter)
-        }
+        // Pressing Center right away activates Cancel, not the destructive Confirm button.
+        composeRule.onRoot().performKeyInput { pressKey(Key.DirectionCenter) }
         composeRule.waitForIdle()
-        assertEquals("Setting 6", lastActivated)
+        assertEquals(1, dismissedCount)
+        assertEquals(0, confirmedCount)
 
-        repeat(5) {
-            composeRule.onRoot().performKeyInput { pressKey(Key.DirectionUp) }
-            composeRule.waitForIdle()
-        }
-
-        composeRule.onNode(focusableItemWithText("Setting 1")).assertIsFocused()
+        // Navigating Right moves focus to Confirm and pressing Center activates it.
+        composeRule.onRoot().performKeyInput { pressKey(Key.DirectionRight) }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("tv_confirm_dialog_confirm").assertIsFocused()
+        composeRule.onRoot().performKeyInput { pressKey(Key.DirectionCenter) }
+        composeRule.waitForIdle()
+        assertEquals(1, confirmedCount)
     }
 
     @Test
@@ -318,8 +315,12 @@ class TvDpadNavigationTest {
     fun homeWidgetSettings_dpadNavigatesAllRowsAndCyclesSettings() {
         composeRule.setContent {
             var current by remember { mutableStateOf(HomeWidgetSettings()) }
+            var clockSettings by remember {
+                mutableStateOf(ClockSettings(ClockStyle.TWELVE_HOUR, DateStyle.FULL, false))
+            }
             HomeWidgetSettingsContent(
                 settings = current,
+                clockSettings = clockSettings,
                 onCycleLauncherTheme = {
                     val nextTheme = current.launcherTheme.next()
                     current = current.copy(
@@ -331,11 +332,42 @@ class TvDpadNavigationTest {
                         }
                     )
                 },
+                onPreviousLauncherTheme = {
+                    val prevTheme = current.launcherTheme.prev()
+                    current = current.copy(
+                        launcherTheme = prevTheme,
+                        menuRowStyle = when (prevTheme) {
+                            LauncherThemeStyle.TIZEN_OS -> MenuRowStyle.TIZEN_SQUIRCLE
+                            LauncherThemeStyle.FIRE_TV -> MenuRowStyle.FIRE_TV_BANNER
+                            LauncherThemeStyle.GLASSMORPHISM -> MenuRowStyle.GLASS_RECT
+                        }
+                    )
+                },
+                onToggleShowClockAndDate = {
+                    clockSettings = clockSettings.copy(hideDateTime = !clockSettings.hideDateTime)
+                },
+                onCycleClockFormat = {
+                    clockSettings = clockSettings.copy(clockStyle = clockSettings.clockStyle.next())
+                },
+                onPreviousClockFormat = {
+                    clockSettings = clockSettings.copy(clockStyle = clockSettings.clockStyle.prev())
+                },
+                onCycleDateFormat = {
+                    clockSettings = clockSettings.copy(dateStyle = clockSettings.dateStyle.next())
+                },
+                onPreviousDateFormat = {
+                    clockSettings = clockSettings.copy(dateStyle = clockSettings.dateStyle.prev())
+                },
                 onCycleClockStyle = { current = current.copy(clockWidgetStyle = current.clockWidgetStyle.next()) },
+                onPreviousClockStyle = { current = current.copy(clockWidgetStyle = current.clockWidgetStyle.prev()) },
                 onCycleDateStyle = { current = current.copy(dateWidgetStyle = current.dateWidgetStyle.next()) },
+                onPreviousDateStyle = { current = current.copy(dateWidgetStyle = current.dateWidgetStyle.prev()) },
                 onCycleClockPosition = { current = current.copy(clockPosition = current.clockPosition.next()) },
+                onPreviousClockPosition = { current = current.copy(clockPosition = current.clockPosition.prev()) },
                 onCycleMenuRowStyle = { current = current.copy(menuRowStyle = current.menuRowStyle.next()) },
+                onPreviousMenuRowStyle = { current = current.copy(menuRowStyle = current.menuRowStyle.prev()) },
                 onCycleMenuRowPosition = { current = current.copy(menuRowPosition = current.menuRowPosition.next()) },
+                onPreviousMenuRowPosition = { current = current.copy(menuRowPosition = current.menuRowPosition.prev()) },
                 onResetDefaults = { current = HomeWidgetSettings() }
             )
         }
@@ -348,17 +380,30 @@ class TvDpadNavigationTest {
             }.getOrDefault(false)
         }
 
+        // Cycle Design Theme forward to Tizen TV OS, then step back with DirectionLeft.
         composeRule.onRoot().performKeyInput { pressKey(Key.DirectionCenter) }
         composeRule.waitForIdle()
         composeRule.onNode(focusableItemWithText("Tizen TV OS · Samsung One UI TV rail & squircles")).assertExists()
 
-        composeRule.onRoot().performKeyInput { pressKey(Key.DirectionDown) }
+        composeRule.onRoot().performKeyInput { pressKey(Key.DirectionLeft) }
         composeRule.waitForIdle()
+        composeRule.onNode(focusableItemWithText("Glassmorphism · Neutral frosted glass Android TV")).assertExists()
+
+        composeRule.onRoot().performKeyInput { pressKey(Key.DirectionRight) }
+        composeRule.waitForIdle()
+        composeRule.onNode(focusableItemWithText("Tizen TV OS · Samsung One UI TV rail & squircles")).assertExists()
+
+        // Navigate down past Show Clock & Date, Clock Format, Date Format -> Clock Style (index 4).
+        repeat(4) {
+            composeRule.onRoot().performKeyInput { pressKey(Key.DirectionDown) }
+            composeRule.waitForIdle()
+        }
         composeRule.onNode(focusableItemWithText("Clock Style")).assertIsFocused()
         composeRule.onRoot().performKeyInput { pressKey(Key.DirectionCenter) }
         composeRule.waitForIdle()
         composeRule.onNode(focusableItemWithText("Glass Card · Frosted glass clock card")).assertExists()
 
+        // Navigate down past Date Style & Clock Position -> App Row Style (index 7).
         repeat(3) {
             composeRule.onRoot().performKeyInput { pressKey(Key.DirectionDown) }
             composeRule.waitForIdle()
@@ -372,11 +417,20 @@ class TvDpadNavigationTest {
         composeRule.waitForIdle()
         composeRule.onNode(focusableItemWithText("Glass Tiles · Sharp frosted rectangular tiles")).assertExists()
 
+        // Navigate down past App Row Position -> Reset Layout (index 9).
         repeat(2) {
             composeRule.onRoot().performKeyInput { pressKey(Key.DirectionDown) }
             composeRule.waitForIdle()
         }
         composeRule.onNode(focusableItemWithText("Reset Layout")).assertIsFocused()
+        composeRule.onRoot().performKeyInput { pressKey(Key.DirectionCenter) }
+        composeRule.waitForIdle()
+
+        // Confirm dialog appears with Cancel focused; move Right to Confirm ("Reset") and activate.
+        composeRule.onNodeWithTag("tv_confirm_dialog").assertIsDisplayed()
+        composeRule.onRoot().performKeyInput { pressKey(Key.DirectionRight) }
+        composeRule.waitForIdle()
+        composeRule.onNodeWithTag("tv_confirm_dialog_confirm").assertIsFocused()
         composeRule.onRoot().performKeyInput { pressKey(Key.DirectionCenter) }
         composeRule.waitForIdle()
         composeRule.onNodeWithText("Glassmorphism · Neutral frosted glass Android TV").assertExists()
@@ -628,7 +682,7 @@ class TvDpadNavigationTest {
     }
 
     @Test
-    fun tizenTheme_switchesTypographyToOneUiSans_andGlassmorphismUsesRoboto() {
+    fun tizenTheme_switchesTypographyToOneUiSans_andGlassmorphismUsesGoogleSansFlex() {
         var activeTheme by mutableStateOf(LauncherThemeStyle.GLASSMORPHISM)
         var capturedHeaderFamily: FontFamily? = null
         var capturedBodyRegularFamily: FontFamily? = null
@@ -667,9 +721,9 @@ class TvDpadNavigationTest {
         }
 
         composeRule.waitForIdle()
-        assertEquals(RobotoFontFamily, capturedHeaderFamily)
-        assertEquals(RobotoFontFamily, capturedBodyRegularFamily)
-        assertEquals(RobotoFontFamily, capturedMaterialBodyFamily)
+        assertEquals(GoogleSansFlexFontFamily, capturedHeaderFamily)
+        assertEquals(GoogleSansFlexFontFamily, capturedBodyRegularFamily)
+        assertEquals(GoogleSansFlexFontFamily, capturedMaterialBodyFamily)
         composeRule.onNodeWithText("One UI Header 200").assertIsDisplayed()
         composeRule.onNodeWithText("Material Default Body").assertIsDisplayed()
 
@@ -684,8 +738,8 @@ class TvDpadNavigationTest {
 
         activeTheme = LauncherThemeStyle.GLASSMORPHISM
         composeRule.waitForIdle()
-        assertEquals(RobotoFontFamily, capturedHeaderFamily)
-        assertEquals(RobotoFontFamily, capturedBodyRegularFamily)
-        assertEquals(RobotoFontFamily, capturedMaterialBodyFamily)
+        assertEquals(GoogleSansFlexFontFamily, capturedHeaderFamily)
+        assertEquals(GoogleSansFlexFontFamily, capturedBodyRegularFamily)
+        assertEquals(GoogleSansFlexFontFamily, capturedMaterialBodyFamily)
     }
 }

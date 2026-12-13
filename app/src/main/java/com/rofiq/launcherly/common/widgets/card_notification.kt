@@ -1,15 +1,16 @@
 package com.rofiq.launcherly.common.widgets
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -36,6 +37,8 @@ fun CardNotification(
     icon: ImageVector,
     durationMillis: Long = 3000,
     eventId: Long = 0L,
+    iconContentDescription: String? = null,
+    modifier: Modifier = Modifier,
 ) {
     var visible by remember(message, eventId) { mutableStateOf(true) }
 
@@ -45,36 +48,40 @@ fun CardNotification(
         visible = false
     }
 
-    AnimatedVisibility(visible) {
+    AnimatedVisibility(visible = visible, modifier = modifier) {
         Card(
-            colors = CardDefaults.cardColors(TVColors.Border),
+            colors = CardDefaults.cardColors(containerColor = TVColors.Surface),
             modifier = Modifier
-                .width(320.dp)
-                .height(100.dp),
-            shape = RoundedCornerShape(12.dp),
+                .widthIn(min = 240.dp, max = 380.dp)
+                .heightIn(min = 64.dp)
+                .border(
+                    width = 1.dp,
+                    color = Color.White.copy(alpha = 0.16f),
+                    shape = RoundedCornerShape(14.dp)
+                ),
+            shape = RoundedCornerShape(14.dp),
+            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
         ) {
             Row(
                 modifier = Modifier
-                    .padding(10.dp)
-                    .background(TVColors.Border)
-                    .fillMaxSize(),
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 14.dp),
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.Start
             ) {
-
                 Icon(
                     imageVector = icon,
-                    contentDescription = "Error Icon",
-                    tint = Color.White,
-                    modifier = Modifier.size(30.dp)
+                    contentDescription = iconContentDescription,
+                    tint = TVColors.OnSurface,
+                    modifier = Modifier.size(24.dp)
                 )
 
-                Spacer(Modifier.padding(5.dp))
+                Spacer(Modifier.width(12.dp))
 
                 Text(
                     text = message,
                     style = TVTypography.BodyRegular,
-                    color = Color.White,
+                    color = TVColors.OnSurface,
                     maxLines = 3,
                 )
             }

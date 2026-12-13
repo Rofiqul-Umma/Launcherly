@@ -3,6 +3,7 @@ package com.rofiq.launcherly
 import com.rofiq.launcherly.features.auth.model.AuthUser
 import com.rofiq.launcherly.features.auth.service.AuthGateway
 import com.rofiq.launcherly.features.auth.view_model.AuthAuthenticated
+import com.rofiq.launcherly.features.auth.view_model.AuthGuest
 import com.rofiq.launcherly.features.auth.view_model.AuthInitial
 import com.rofiq.launcherly.features.auth.view_model.AuthUnauthenticated
 import com.rofiq.launcherly.features.auth.view_model.AuthViewModel
@@ -129,10 +130,32 @@ class AuthViewModelTest {
         val state = viewModel.authState.value as AuthUnauthenticated
         assertEquals("Signed out", state.message)
     }
+
+    @Test
+    fun `continueAsGuest enters guest mode and checkLogin restores AuthGuest`() = runTest(testDispatcher) {
+        viewModel.continueAsGuest()
+        assertEquals(AuthGuest, viewModel.authState.value)
+        assertTrue(fakeGateway.isGuestMode())
+
+        val restoredVm = AuthViewModel(fakeGateway)
+        restoredVm.checkLogin()
+        assertEquals(AuthGuest, restoredVm.authState.value)
+    }
+
+    @Test
+    fun `signOut exits guest mode and emits unauthenticated`() = runTest(testDispatcher) {
+        viewModel.continueAsGuest()
+        viewModel.signOut()
+
+        assertTrue(!fakeGateway.isGuestMode())
+        val state = viewModel.authState.value as AuthUnauthenticated
+        assertEquals("Signed out", state.message)
+    }
 }
 
 private class FakeAuthGateway : AuthGateway {
     var storedUser: AuthUser? = null
+    var guestMode: Boolean = false
     var nextSignInResult: Result<AuthUser> = Result.failure(IllegalStateException("Not configured"))
     var signInCalls: Int = 0
 
@@ -142,11 +165,23 @@ private class FakeAuthGateway : AuthGateway {
         signInCalls++
         if (nextSignInResult.isSuccess) {
             storedUser = nextSignInResult.getOrNull()
+            guestMode = false
         }
         return nextSignInResult
     }
 
     override fun signOut() {
         storedUser = null
+        guestMode = false
+    }
+
+    override fun isGuestMode(): Boolean = guestMode
+
+    override fun enterGuestMode() {
+        guestMode = true
+    }
+
+    override fun exitGuestMode() {
+        guestMode = false
     }
 }

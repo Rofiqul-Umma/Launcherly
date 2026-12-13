@@ -8,7 +8,6 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -19,11 +18,9 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.Settings
@@ -55,17 +52,14 @@ import androidx.compose.ui.input.key.type
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
-import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.rofiq.launcherly.common.color.TVColors
 import com.rofiq.launcherly.common.input.onTvConfirm
+import com.rofiq.launcherly.features.home.view.homeAccentColor
 import com.rofiq.launcherly.features.home.view_model.HomeViewModel
-import com.rofiq.launcherly.features.home_layout.model.ClockWidgetPosition
 import com.rofiq.launcherly.features.home_layout.model.HomeWidgetSettings
 import com.rofiq.launcherly.features.home_layout.model.LauncherThemeStyle
-import com.rofiq.launcherly.features.home.view.homeAccentColor
-import com.rofiq.launcherly.features.home_layout.model.MenuRowPosition
 import com.rofiq.launcherly.features.tv_channels.model.TvChannelProgram
 import com.rofiq.launcherly.features.tv_channels.model.TvChannelRow
 
@@ -87,23 +81,10 @@ fun TizenHomeOverlay(
     dockFocusRequester: FocusRequester? = null,
     onOpenProgram: (TvChannelProgram) -> Unit = {},
     onChannelFocusChanged: (Boolean) -> Unit = {},
+    onOpenFavoritesSettings: (() -> Unit)? = null,
 ) {
-    val tizenStartInset = 36.dp
+    val tizenStartInset = 32.dp
     val tizenEndInset = 48.dp
-
-    val heroContent: @Composable (Modifier) -> Unit = { heroModifier ->
-        TizenHeroContent(
-            homeVM = homeVM,
-            widgetSettings = widgetSettings,
-            isRailFocused = isRailFocused,
-            startInset = tizenStartInset,
-            endInset = tizenEndInset,
-            channelCount = visibleChannels.size,
-            dockFocusRequester = dockFocusRequester,
-            clockWidget = clockWidget,
-            modifier = heroModifier
-        )
-    }
 
     Row(modifier = Modifier.fillMaxSize()) {
         TizenNavigationRail(
@@ -116,216 +97,40 @@ fun TizenHomeOverlay(
             onOpenNetwork = onOpenNetwork
         )
 
-        if (visibleChannels.isEmpty()) {
-            heroContent(
-                Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
-            )
-        } else {
-            BoxWithConstraints(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
-            ) {
-                val viewportHeight = maxHeight
-                LazyColumn(
-                    state = channelsListState,
-                    modifier = Modifier.fillMaxSize()
-                ) {
-                    item(key = "tizen_hero") {
-                        heroContent(
-                            Modifier
-                                .fillMaxWidth()
-                                .height(viewportHeight)
-                        )
-                    }
-                    tvChannelItems(
-                        visibleChannels = visibleChannels,
-                        launcherTheme = LauncherThemeStyle.TIZEN_OS,
-                        startPadding = tizenStartInset,
-                        endPadding = tizenEndInset,
-                        onProgramClick = onOpenProgram,
-                        onCardFocusChanged = onChannelFocusChanged
-                    )
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun TizenHeroContent(
-    homeVM: HomeViewModel,
-    widgetSettings: HomeWidgetSettings,
-    isRailFocused: Boolean,
-    startInset: Dp,
-    endInset: Dp,
-    channelCount: Int,
-    dockFocusRequester: FocusRequester?,
-    clockWidget: @Composable (Alignment.Horizontal) -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val clockHorizontalAlignment = when (widgetSettings.clockPosition) {
-        ClockWidgetPosition.TOP_LEFT -> Alignment.Start
-        ClockWidgetPosition.TOP_CENTER, ClockWidgetPosition.CENTER -> Alignment.CenterHorizontally
-        ClockWidgetPosition.TOP_RIGHT -> Alignment.End
-    }
-    val menuCentered = widgetSettings.menuRowPosition == MenuRowPosition.BOTTOM_CENTER ||
-        widgetSettings.menuRowPosition == MenuRowPosition.CENTER_BAND
-
-    Box(modifier = modifier) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(top = 28.dp, bottom = 22.dp)
-        ) {
-            if (widgetSettings.clockPosition != ClockWidgetPosition.CENTER) {
-                val topAlign = when (widgetSettings.clockPosition) {
-                    ClockWidgetPosition.TOP_LEFT -> Alignment.CenterStart
-                    ClockWidgetPosition.TOP_CENTER -> Alignment.Center
-                    ClockWidgetPosition.TOP_RIGHT -> Alignment.CenterEnd
-                    ClockWidgetPosition.CENTER -> Alignment.Center
-                }
-                Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(start = startInset, end = endInset)
-                ) {
-                    Box(modifier = Modifier.align(topAlign)) {
-                        clockWidget(clockHorizontalAlignment)
-                    }
-                }
-            }
-
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxWidth()
-            ) {
-                val shelfBlock: @Composable () -> Unit = {
-                    TizenAppShelfSection(
-                        homeVM = homeVM,
-                        widgetSettings = widgetSettings,
-                        isRailFocused = isRailFocused,
-                        centered = menuCentered,
-                        startInset = startInset,
-                        endInset = endInset,
-                        dockFocusRequester = dockFocusRequester
-                    )
-                }
-
-                if (widgetSettings.clockPosition == ClockWidgetPosition.CENTER) {
-                    when (widgetSettings.menuRowPosition) {
-                        MenuRowPosition.CENTER_BAND -> {
-                            Column(
-                                modifier = Modifier
-                                    .align(Alignment.Center)
-                                    .fillMaxWidth(),
-                                horizontalAlignment = Alignment.CenterHorizontally,
-                                verticalArrangement = Arrangement.spacedBy(22.dp)
-                            ) {
-                                Box(
-                                    modifier = Modifier.padding(start = startInset, end = endInset)
-                                ) {
-                                    clockWidget(Alignment.CenterHorizontally)
-                                }
-                                shelfBlock()
-                            }
-                        }
-
-                        MenuRowPosition.TOP_BELOW_BAR -> {
-                            Box(
-                                modifier = Modifier
-                                    .align(Alignment.TopStart)
-                                    .fillMaxWidth()
-                                    .padding(top = 8.dp)
-                            ) {
-                                shelfBlock()
-                            }
-                            Box(
-                                modifier = Modifier
-                                    .align(Alignment.BottomCenter)
-                                    .padding(start = startInset, end = endInset, bottom = 36.dp)
-                            ) {
-                                clockWidget(Alignment.CenterHorizontally)
-                            }
-                        }
-
-                        MenuRowPosition.BOTTOM_LEFT, MenuRowPosition.BOTTOM_CENTER -> {
-                            Box(
-                                modifier = Modifier
-                                    .align(Alignment.Center)
-                                    .padding(start = startInset, end = endInset, bottom = 110.dp)
-                            ) {
-                                clockWidget(Alignment.CenterHorizontally)
-                            }
-                            Box(
-                                modifier = Modifier
-                                    .align(
-                                        if (menuCentered) Alignment.BottomCenter else Alignment.BottomStart
-                                    )
-                                    .fillMaxWidth()
-                            ) {
-                                shelfBlock()
-                            }
-                        }
-                    }
-                } else {
-                    val shelfAlign = when (widgetSettings.menuRowPosition) {
-                        MenuRowPosition.BOTTOM_LEFT -> Alignment.BottomStart
-                        MenuRowPosition.BOTTOM_CENTER -> Alignment.BottomCenter
-                        MenuRowPosition.CENTER_BAND -> Alignment.Center
-                        MenuRowPosition.TOP_BELOW_BAR -> Alignment.TopStart
-                    }
-                    val extraTop = if (widgetSettings.menuRowPosition == MenuRowPosition.TOP_BELOW_BAR) {
-                        18.dp
-                    } else {
-                        0.dp
-                    }
-                    Box(
-                        modifier = Modifier
-                            .align(shelfAlign)
-                            .fillMaxWidth()
-                            .padding(top = extraTop)
-                    ) {
-                        shelfBlock()
-                    }
-                }
-            }
-        }
-
-        TvChannelsHintPill(
-            channelCount = channelCount,
+        HomeHeroScaffold(
+            widgetSettings = widgetSettings,
             launcherTheme = LauncherThemeStyle.TIZEN_OS,
+            startInset = tizenStartInset,
+            endInset = tizenEndInset,
+            visibleChannels = visibleChannels,
+            channelsListState = channelsListState,
+            heroKey = "tizen_hero",
+            topBarContent = null,
+            clockWidget = clockWidget,
+            appShelf = { centered ->
+                ListApps(
+                    homeVM = homeVM,
+                    allowInitialFocus = !isRailFocused,
+                    menuRowStyle = widgetSettings.menuRowStyle,
+                    centered = centered,
+                    allowLeftExit = true,
+                    startContentPadding = tizenStartInset,
+                    endContentPadding = tizenEndInset,
+                    firstItemFocusRequester = dockFocusRequester,
+                    loadingColor = widgetSettings.launcherTheme.homeAccentColor,
+                    showAllApps = showAllApps,
+                    onOpenFavoritesSettings = onOpenFavoritesSettings,
+                    onSwitchToAllApps = onToggleShowAllApps,
+                    onRetry = { homeVM.refreshApps() }
+                )
+            },
+            onOpenProgram = onOpenProgram,
+            onChannelFocusChanged = onChannelFocusChanged,
             modifier = Modifier
-                .align(Alignment.BottomCenter)
-                .padding(bottom = 8.dp)
+                .weight(1f)
+                .fillMaxHeight()
         )
     }
-}
-
-@Composable
-private fun TizenAppShelfSection(
-    homeVM: HomeViewModel,
-    widgetSettings: HomeWidgetSettings,
-    isRailFocused: Boolean,
-    centered: Boolean,
-    startInset: Dp,
-    endInset: Dp,
-    dockFocusRequester: FocusRequester?,
-) {
-    ListApps(
-        homeVM = homeVM,
-        allowInitialFocus = !isRailFocused,
-        menuRowStyle = widgetSettings.menuRowStyle,
-        centered = centered,
-        allowLeftExit = true,
-        startContentPadding = startInset,
-        endContentPadding = endInset,
-        firstItemFocusRequester = dockFocusRequester,
-        loadingColor = widgetSettings.launcherTheme.homeAccentColor
-    )
 }
 
 @Composable
@@ -343,7 +148,7 @@ fun TizenNavigationRail(
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.SpaceBetween,
         modifier = modifier
-            .width(88.dp)
+            .width(104.dp)
             .fillMaxHeight()
             .testTag("home_top_bar")
             .background(Color(0xFF101318).copy(alpha = 0.86f))
@@ -355,7 +160,7 @@ fun TizenNavigationRail(
                     strokeWidth = 1.dp.toPx()
                 )
             }
-            .padding(vertical = 32.dp)
+            .padding(start = 16.dp, end = 8.dp, top = 32.dp, bottom = 32.dp)
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -447,7 +252,7 @@ private fun TizenRailItem(
             .focusable()
             .padding(vertical = 4.dp)
     ) {
-        Spacer(modifier = Modifier.width(9.dp))
+        Spacer(modifier = Modifier.width(6.dp))
 
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
@@ -488,11 +293,11 @@ private fun TizenRailItem(
                 }
             }
 
-            Spacer(modifier = Modifier.height(4.dp))
+            Spacer(modifier = Modifier.height(5.dp))
 
             Text(
                 text = label,
-                fontSize = 11.sp,
+                fontSize = 13.sp,
                 fontWeight = if (isFocused) FontWeight.SemiBold else FontWeight.Normal,
                 color = if (isFocused) TVColors.OnSurface else TVColors.OnSurfaceVariant,
                 maxLines = 1,
@@ -500,6 +305,6 @@ private fun TizenRailItem(
             )
         }
 
-        Spacer(modifier = Modifier.width(9.dp))
+        Spacer(modifier = Modifier.width(6.dp))
     }
 }

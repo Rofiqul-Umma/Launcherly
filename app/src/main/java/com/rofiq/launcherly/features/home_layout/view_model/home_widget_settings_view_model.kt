@@ -17,8 +17,15 @@ class HomeWidgetSettingsViewModel @Inject constructor(
     val settings: StateFlow<HomeWidgetSettings> = service.settings
 
     fun cycleLauncherTheme() {
+        applyLauncherTheme(settings.value.launcherTheme.next())
+    }
+
+    fun previousLauncherTheme() {
+        applyLauncherTheme(settings.value.launcherTheme.prev())
+    }
+
+    private fun applyLauncherTheme(nextTheme: LauncherThemeStyle) {
         val current = settings.value
-        val nextTheme = current.launcherTheme.next()
         service.setLauncherTheme(nextTheme)
         when (nextTheme) {
             LauncherThemeStyle.TIZEN_OS -> service.setMenuRowStyle(MenuRowStyle.TIZEN_SQUIRCLE)
@@ -37,20 +44,40 @@ class HomeWidgetSettingsViewModel @Inject constructor(
         service.setClockWidgetStyle(settings.value.clockWidgetStyle.next())
     }
 
+    fun previousClockWidgetStyle() {
+        service.setClockWidgetStyle(settings.value.clockWidgetStyle.prev())
+    }
+
     fun cycleDateWidgetStyle() {
         service.setDateWidgetStyle(settings.value.dateWidgetStyle.next())
+    }
+
+    fun previousDateWidgetStyle() {
+        service.setDateWidgetStyle(settings.value.dateWidgetStyle.prev())
     }
 
     fun cycleClockPosition() {
         service.setClockPosition(settings.value.clockPosition.next())
     }
 
+    fun previousClockPosition() {
+        service.setClockPosition(settings.value.clockPosition.prev())
+    }
+
     fun cycleMenuRowStyle() {
         service.setMenuRowStyle(settings.value.menuRowStyle.next())
     }
 
+    fun previousMenuRowStyle() {
+        service.setMenuRowStyle(settings.value.menuRowStyle.prev())
+    }
+
     fun cycleMenuRowPosition() {
         service.setMenuRowPosition(settings.value.menuRowPosition.next())
+    }
+
+    fun previousMenuRowPosition() {
+        service.setMenuRowPosition(settings.value.menuRowPosition.prev())
     }
 
     fun resetDefaults() {
