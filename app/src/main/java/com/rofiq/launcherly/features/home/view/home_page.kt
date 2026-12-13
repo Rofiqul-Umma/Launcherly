@@ -200,18 +200,19 @@ fun HomePage(
 
     val scrimTint = when (widgetSettings.launcherTheme) {
         LauncherThemeStyle.FIRE_TV -> FireTvObsidian
-        LauncherThemeStyle.ZEN_MODE -> TVColors.ZenWarmUmber
-        LauncherThemeStyle.GLASSMORPHISM, LauncherThemeStyle.TIZEN_OS -> TVColors.BackgroundOverlay
+        LauncherThemeStyle.ZEN_MODE,
+        LauncherThemeStyle.GLASSMORPHISM,
+        LauncherThemeStyle.TIZEN_OS -> TVColors.BackgroundOverlay
     }
-    val fullScreenWashAlpha = if (isZenMode) 0.16f else 0.22f
+    val fullScreenWashAlpha = if (isZenMode) 0.36f else 0.22f
     val topScrimAlpha = when (widgetSettings.launcherTheme) {
         LauncherThemeStyle.FIRE_TV -> 0.78f
-        LauncherThemeStyle.ZEN_MODE -> 0.46f
+        LauncherThemeStyle.ZEN_MODE -> 0.42f
         LauncherThemeStyle.GLASSMORPHISM, LauncherThemeStyle.TIZEN_OS -> 0.65f
     }
     val bottomScrimAlpha = when (widgetSettings.launcherTheme) {
         LauncherThemeStyle.FIRE_TV -> 0.84f
-        LauncherThemeStyle.ZEN_MODE -> 0.56f
+        LauncherThemeStyle.ZEN_MODE -> 0.50f
         LauncherThemeStyle.GLASSMORPHISM, LauncherThemeStyle.TIZEN_OS -> 0.65f
     }
 
