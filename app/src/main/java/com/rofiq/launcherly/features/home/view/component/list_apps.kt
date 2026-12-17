@@ -69,6 +69,7 @@ import com.bumptech.glide.integration.compose.ExperimentalGlideComposeApi
 import com.bumptech.glide.integration.compose.GlideImage
 import com.rofiq.launcherly.common.color.TVColors
 import com.rofiq.launcherly.common.input.onTvConfirm
+import com.rofiq.launcherly.common.input.onTvConfirmOrLongPress
 import com.rofiq.launcherly.common.input.requestFocusSafely
 import com.rofiq.launcherly.common.text_style.TVTypography
 import com.rofiq.launcherly.common.widgets.FocusTileProgressIndicator
@@ -218,9 +219,11 @@ fun ListApps(
     firstItemFocusRequester: FocusRequester? = null,
     loadingColor: Color = TVColors.AccentBlue,
     showAllApps: Boolean = false,
+    kidsModeEnabled: Boolean = false,
     onOpenFavoritesSettings: (() -> Unit)? = null,
     onSwitchToAllApps: (() -> Unit)? = null,
     onRetry: (() -> Unit)? = null,
+    onAppLongPress: ((AppInfoModel) -> Unit)? = null,
 ) {
     val homeState by homeVM.homeState.collectAsState()
     val launchAppState by launchAppVM.launchAppState.collectAsState()
@@ -242,9 +245,11 @@ fun ListApps(
         loadingColor = loadingColor,
         launchingPackageName = (launchAppState as? LaunchAppLoading)?.packageName,
         showAllApps = showAllApps,
+        kidsModeEnabled = kidsModeEnabled,
         onOpenFavoritesSettings = onOpenFavoritesSettings,
         onSwitchToAllApps = onSwitchToAllApps,
         onRetry = onRetry,
+        onAppLongPress = onAppLongPress,
         onLaunchApp = { packageName ->
             if (lifecycle.currentState.isAtLeast(Lifecycle.State.RESUMED)) {
                 launchAppVM.launchApp(packageName)
@@ -266,9 +271,11 @@ fun ListAppsContent(
     loadingColor: Color = TVColors.AccentBlue,
     launchingPackageName: String? = null,
     showAllApps: Boolean = false,
+    kidsModeEnabled: Boolean = false,
     onOpenFavoritesSettings: (() -> Unit)? = null,
     onSwitchToAllApps: (() -> Unit)? = null,
     onRetry: (() -> Unit)? = null,
+    onAppLongPress: ((AppInfoModel) -> Unit)? = null,
     onLaunchApp: (String) -> Unit,
 ) {
     val firstAppFocusRequester = remember(firstItemFocusRequester) {
@@ -387,7 +394,8 @@ fun ListAppsContent(
                                 } else {
                                     null
                                 },
-                                onLaunchApp = { onLaunchApp(app.packageName) }
+                                onLaunchApp = { onLaunchApp(app.packageName) },
+                                onLongPress = onAppLongPress?.let { callback -> { callback(app) } }
                             )
                         }
                     }
@@ -420,13 +428,24 @@ fun ListAppsContent(
                     modifier = Modifier.padding(16.dp)
                 ) {
                     Text(
-                        text = if (showAllApps) "No apps found" else "No favorite apps selected yet",
+                        text = when {
+                            kidsModeEnabled -> "No apps allowed in Kids Mode yet"
+                            showAllApps -> "No apps found"
+                            else -> "No favorite apps selected yet"
+                        },
                         style = TVTypography.BodyLarge.copy(
                             color = TVColors.OnSurface,
                             textAlign = TextAlign.Center
                         )
                     )
-                    if (!showAllApps && (onOpenFavoritesSettings != null || onSwitchToAllApps != null)) {
+                    if (kidsModeEnabled) {
+                        if (onOpenFavoritesSettings != null) {
+                            DockActionPill(
+                                label = "Configure Kids Mode",
+                                onClick = onOpenFavoritesSettings
+                            )
+                        }
+                    } else if (!showAllApps && (onOpenFavoritesSettings != null || onSwitchToAllApps != null)) {
                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                             if (onOpenFavoritesSettings != null) {
                                 DockActionPill(
@@ -511,6 +530,7 @@ private fun AppDockItem(
     focusRequester: FocusRequester?,
     onFirstFocusChanged: ((Boolean) -> Unit)? = null,
     onLaunchApp: () -> Unit,
+    onLongPress: (() -> Unit)? = null,
 ) {
     var isFocused by remember { mutableStateOf(false) }
 
@@ -548,7 +568,11 @@ private fun AppDockItem(
                 isFocused = it.isFocused
                 onFirstFocusChanged?.invoke(it.isFocused)
             }
-            .onTvConfirm(enabled = launchEnabled, onConfirm = onLaunchApp)
+            .onTvConfirmOrLongPress(
+                enabled = launchEnabled,
+                onConfirm = onLaunchApp,
+                onLongPress = { onLongPress?.invoke() }
+            )
             .onKeyEvent { keyEvent ->
                 if (keyEvent.type == KeyEventType.KeyDown &&
                     ((keyEvent.key == Key.DirectionLeft && isFirst && !allowLeftExit) ||

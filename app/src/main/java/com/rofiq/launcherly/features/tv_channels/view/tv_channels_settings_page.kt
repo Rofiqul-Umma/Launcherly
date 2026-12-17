@@ -288,7 +288,7 @@ fun TvChannelsSettingsContent(
                 icon = if (uiState.settings.showChannelsOnHome) Icons.Default.Visibility else Icons.Default.VisibilityOff,
                 title = "Show Channels on Home",
                 subtitle = "Scroll down below your app dock to browse content rows",
-                badgeText = if (uiState.settings.showChannelsOnHome) "ON" else "OFF",
+                badgeText = if (uiState.settings.showChannelsOnHome) "On" else "Off",
                 badgeActive = uiState.settings.showChannelsOnHome,
                 launcherTheme = launcherTheme,
                 focusRequester = primaryFocusRequester,

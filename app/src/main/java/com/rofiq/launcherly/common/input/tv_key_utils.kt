@@ -89,3 +89,73 @@ fun Modifier.onTvConfirm(
             }
         }
 }
+
+/**
+ * Handles both normal TV confirm presses and long-press OK / Menu key actions on app tiles.
+ * Triggers [onLongPress] on [Key.Menu] or when a confirm key is held (>= 4 repeats or >= 450ms),
+ * suppressing [onConfirm] on the subsequent KeyUp.
+ */
+fun Modifier.onTvConfirmOrLongPress(
+    enabled: Boolean = true,
+    onConfirm: () -> Unit,
+    onLongPress: () -> Unit,
+): Modifier = composed {
+    var isConfirmPressed by remember { mutableStateOf(false) }
+    var longPressTriggered by remember { mutableStateOf(false) }
+
+    DisposableEffect(Unit) {
+        onDispose {
+            isConfirmPressed = false
+            longPressTriggered = false
+        }
+    }
+
+    this
+        .onFocusChanged { focusState ->
+            if (!focusState.isFocused) {
+                isConfirmPressed = false
+                longPressTriggered = false
+            }
+        }
+        .onKeyEvent { event ->
+            if (!enabled) return@onKeyEvent false
+
+            if (event.key == Key.Menu) {
+                if (event.type == KeyEventType.KeyDown && event.nativeKeyEvent.repeatCount == 0) {
+                    onLongPress()
+                }
+                return@onKeyEvent true
+            }
+
+            if (!event.key.isTvConfirmKey()) return@onKeyEvent false
+            when (event.type) {
+                KeyEventType.KeyDown -> {
+                    val native = event.nativeKeyEvent
+                    if (native.repeatCount == 0) {
+                        isConfirmPressed = true
+                        longPressTriggered = false
+                    } else if (isConfirmPressed && !longPressTriggered) {
+                        val heldMs = native.eventTime - native.downTime
+                        if (native.repeatCount >= 4 || heldMs >= 450L) {
+                            longPressTriggered = true
+                            isConfirmPressed = false
+                            onLongPress()
+                        }
+                    }
+                    true
+                }
+
+                KeyEventType.KeyUp -> {
+                    val shouldConfirm = isConfirmPressed && !longPressTriggered
+                    isConfirmPressed = false
+                    longPressTriggered = false
+                    if (shouldConfirm) {
+                        onConfirm()
+                    }
+                    true
+                }
+
+                else -> false
+            }
+        }
+}

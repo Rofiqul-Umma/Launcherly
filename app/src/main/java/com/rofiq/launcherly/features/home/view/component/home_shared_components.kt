@@ -1,8 +1,13 @@
 package com.rofiq.launcherly.features.home.view.component
 
+import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.expandHorizontally
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkHorizontally
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
@@ -17,13 +22,17 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Input
 import androidx.compose.material.icons.filled.Apps
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material.icons.filled.WifiOff
 import androidx.compose.material3.Icon
@@ -56,6 +65,7 @@ import com.rofiq.launcherly.features.home_layout.model.ClockWidgetPosition
 import com.rofiq.launcherly.features.home_layout.model.HomeWidgetSettings
 import com.rofiq.launcherly.features.home_layout.model.LauncherThemeStyle
 import com.rofiq.launcherly.features.home_layout.model.MenuRowPosition
+import com.rofiq.launcherly.features.home_layout.model.WeatherRenderSlot
 import com.rofiq.launcherly.features.tv_channels.model.TvChannelProgram
 import com.rofiq.launcherly.features.tv_channels.model.TvChannelRow
 
@@ -98,10 +108,17 @@ fun HomeCommandBar(
     isConnected: Boolean,
     isFireTvStyle: Boolean,
     toggleAppsFocusRequester: FocusRequester,
+    searchFocusRequester: FocusRequester? = null,
+    inputsFocusRequester: FocusRequester? = null,
+    quickFocusRequester: FocusRequester? = null,
     settingsFocusRequester: FocusRequester? = null,
     wifiFocusRequester: FocusRequester? = null,
+    @Suppress("UNUSED_PARAMETER") connectedInputsCount: Int = 0,
     onItemFocusChanged: (Int, Boolean) -> Unit,
     onToggleShowAllApps: () -> Unit,
+    onOpenSearch: () -> Unit = {},
+    onOpenInputs: () -> Unit = {},
+    onOpenQuickPanel: () -> Unit = {},
     onOpenSettings: () -> Unit,
     onOpenNetwork: () -> Unit,
     modifier: Modifier = Modifier,
@@ -151,6 +168,39 @@ fun HomeCommandBar(
             onConfirm = onToggleShowAllApps
         )
 
+        HomeCommandBarPill(
+            icon = Icons.Default.Search,
+            label = "Search",
+            contentDescription = "Search apps and channels",
+            style = style,
+            focusRequester = searchFocusRequester,
+            onFocusChanged = { onItemFocusChanged(1, it) },
+            onConfirm = onOpenSearch,
+            modifier = Modifier.testTag("home_search_button")
+        )
+
+        HomeCommandBarPill(
+            icon = Icons.AutoMirrored.Filled.Input,
+            label = "Inputs",
+            contentDescription = "TV Inputs",
+            style = style,
+            focusRequester = inputsFocusRequester,
+            onFocusChanged = { onItemFocusChanged(2, it) },
+            onConfirm = onOpenInputs,
+            modifier = Modifier.testTag("home_inputs_button")
+        )
+
+        HomeCommandBarPill(
+            icon = Icons.Default.Tune,
+            label = "Quick",
+            contentDescription = "Quick Controls",
+            style = style,
+            focusRequester = quickFocusRequester,
+            onFocusChanged = { onItemFocusChanged(3, it) },
+            onConfirm = onOpenQuickPanel,
+            modifier = Modifier.testTag("home_quick_button")
+        )
+
         if (style == CommandBarStyle.FIRE_TV) {
             Box(
                 modifier = Modifier
@@ -167,7 +217,7 @@ fun HomeCommandBar(
             contentDescription = "Settings",
             style = style,
             focusRequester = settingsFocusRequester,
-            onFocusChanged = { onItemFocusChanged(1, it) },
+            onFocusChanged = { onItemFocusChanged(4, it) },
             onConfirm = onOpenSettings
         )
 
@@ -178,7 +228,7 @@ fun HomeCommandBar(
             style = style,
             statusDotColor = onlineDotColor,
             focusRequester = wifiFocusRequester,
-            onFocusChanged = { onItemFocusChanged(2, it) },
+            onFocusChanged = { onItemFocusChanged(5, it) },
             onConfirm = onOpenNetwork
         )
     }
@@ -194,6 +244,7 @@ private fun HomeCommandBarPill(
     focusRequester: FocusRequester? = null,
     onFocusChanged: (Boolean) -> Unit,
     onConfirm: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     var isFocused by remember { mutableStateOf(false) }
     val scaleState = animateFloatAsState(
@@ -223,9 +274,10 @@ private fun HomeCommandBarPill(
 
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(7.dp),
-        modifier = Modifier
+        horizontalArrangement = Arrangement.spacedBy(0.dp),
+        modifier = modifier
             .height(if (style == CommandBarStyle.FIRE_TV) 38.dp else 36.dp)
+            .widthIn(min = if (style == CommandBarStyle.FIRE_TV) 38.dp else 36.dp)
             .graphicsLayer {
                 val s = scaleState.value
                 scaleX = s
@@ -242,35 +294,57 @@ private fun HomeCommandBarPill(
                 color = if (isFocused) focusedBg else Color.Transparent,
                 shape = CircleShape
             )
-            .padding(horizontal = 14.dp)
+            .padding(horizontal = if (isFocused) 12.dp else 9.dp)
     ) {
-        Icon(
-            imageVector = icon,
-            contentDescription = contentDescription,
-            tint = if (isFocused) focusedContent else unfocusedContent,
-            modifier = Modifier.size(17.dp)
-        )
-        Text(
-            text = label,
-            color = if (isFocused) focusedContent else unfocusedContent,
-            fontSize = 13.sp,
-            fontWeight = if (isFocused) FontWeight.SemiBold else FontWeight.Medium,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis
-        )
-        if (statusDotColor != null) {
-            Box(
-                modifier = Modifier
-                    .size(6.dp)
-                    .background(
-                        color = if (style == CommandBarStyle.ZEN && !isFocused) {
-                            statusDotColor.copy(alpha = 0.78f)
-                        } else {
-                            statusDotColor
-                        },
-                        shape = CircleShape
-                    )
+        Box(contentAlignment = Alignment.Center) {
+            Icon(
+                imageVector = icon,
+                contentDescription = contentDescription,
+                tint = if (isFocused) focusedContent else unfocusedContent,
+                modifier = Modifier.size(17.dp)
             )
+            if (statusDotColor != null && !isFocused) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.TopEnd)
+                        .size(6.dp)
+                        .background(
+                            color = if (style == CommandBarStyle.ZEN) {
+                                statusDotColor.copy(alpha = 0.78f)
+                            } else {
+                                statusDotColor
+                            },
+                            shape = CircleShape
+                        )
+                )
+            }
+        }
+        AnimatedVisibility(
+            visible = isFocused,
+            enter = fadeIn() + expandHorizontally(),
+            exit = fadeOut() + shrinkHorizontally()
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = Modifier.padding(start = 7.dp)
+            ) {
+                Text(
+                    text = label,
+                    color = focusedContent,
+                    fontSize = 13.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+                if (statusDotColor != null) {
+                    Box(
+                        modifier = Modifier
+                            .size(6.dp)
+                            .background(color = statusDotColor, shape = CircleShape)
+                    )
+                }
+            }
         }
     }
 }
@@ -293,6 +367,8 @@ fun HomeHeroScaffold(
     onOpenProgram: (TvChannelProgram) -> Unit,
     onChannelFocusChanged: (Boolean) -> Unit,
     modifier: Modifier = Modifier,
+    weatherSlot: WeatherRenderSlot = WeatherRenderSlot.NONE,
+    weatherWidget: (@Composable (Alignment.Horizontal) -> Unit)? = null,
 ) {
     val clockHorizontalAlignment = when (widgetSettings.clockPosition) {
         ClockWidgetPosition.TOP_LEFT -> Alignment.Start
@@ -301,6 +377,14 @@ fun HomeHeroScaffold(
     }
     val menuCentered = widgetSettings.menuRowPosition == MenuRowPosition.BOTTOM_CENTER ||
         widgetSettings.menuRowPosition == MenuRowPosition.CENTER_BAND
+    val hasHeaderWeather = weatherWidget != null && (
+        weatherSlot == WeatherRenderSlot.HEADER_START ||
+            weatherSlot == WeatherRenderSlot.HEADER_START_BELOW_BAR ||
+            weatherSlot == WeatherRenderSlot.HEADER_CENTER ||
+            weatherSlot == WeatherRenderSlot.HEADER_CENTER_BELOW_BAR ||
+            weatherSlot == WeatherRenderSlot.HEADER_END ||
+            weatherSlot == WeatherRenderSlot.HEADER_END_BELOW_BAR
+        )
 
     val heroContent: @Composable (Modifier) -> Unit = { heroModifier ->
         Box(modifier = heroModifier) {
@@ -314,7 +398,8 @@ fun HomeHeroScaffold(
                     )
             ) {
                 val showHeaderRow = topBarContent != null ||
-                    widgetSettings.clockPosition != ClockWidgetPosition.CENTER
+                    widgetSettings.clockPosition != ClockWidgetPosition.CENTER ||
+                    hasHeaderWeather
 
                 if (showHeaderRow) {
                     Box(
@@ -330,9 +415,26 @@ fun HomeHeroScaffold(
                                 Box(modifier = Modifier.align(Alignment.CenterStart)) {
                                     clockWidget(clockHorizontalAlignment)
                                 }
-                                if (topBarContent != null) {
+                                if (topBarContent != null || weatherSlot == WeatherRenderSlot.HEADER_END_BELOW_BAR) {
+                                    Column(
+                                        horizontalAlignment = Alignment.End,
+                                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                                        modifier = Modifier.align(Alignment.TopEnd)
+                                    ) {
+                                        topBarContent?.invoke()
+                                        if (weatherSlot == WeatherRenderSlot.HEADER_END_BELOW_BAR && weatherWidget != null) {
+                                            weatherWidget(Alignment.End)
+                                        }
+                                    }
+                                }
+                                if (weatherSlot == WeatherRenderSlot.HEADER_CENTER && weatherWidget != null) {
+                                    Box(modifier = Modifier.align(Alignment.Center)) {
+                                        weatherWidget(Alignment.CenterHorizontally)
+                                    }
+                                }
+                                if (weatherSlot == WeatherRenderSlot.HEADER_END && weatherWidget != null && topBarContent == null) {
                                     Box(modifier = Modifier.align(Alignment.CenterEnd)) {
-                                        topBarContent()
+                                        weatherWidget(Alignment.End)
                                     }
                                 }
                             }
@@ -341,17 +443,51 @@ fun HomeHeroScaffold(
                                 Box(modifier = Modifier.align(Alignment.Center)) {
                                     clockWidget(clockHorizontalAlignment)
                                 }
-                                if (topBarContent != null) {
+                                if (weatherSlot == WeatherRenderSlot.HEADER_START && weatherWidget != null) {
+                                    Box(modifier = Modifier.align(Alignment.CenterStart)) {
+                                        weatherWidget(Alignment.Start)
+                                    }
+                                }
+                                if (topBarContent != null || weatherSlot == WeatherRenderSlot.HEADER_END_BELOW_BAR) {
+                                    Column(
+                                        horizontalAlignment = Alignment.End,
+                                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                                        modifier = Modifier.align(Alignment.TopEnd)
+                                    ) {
+                                        topBarContent?.invoke()
+                                        if (weatherSlot == WeatherRenderSlot.HEADER_END_BELOW_BAR && weatherWidget != null) {
+                                            weatherWidget(Alignment.End)
+                                        }
+                                    }
+                                }
+                                if (weatherSlot == WeatherRenderSlot.HEADER_END && weatherWidget != null && topBarContent == null) {
                                     Box(modifier = Modifier.align(Alignment.CenterEnd)) {
-                                        topBarContent()
+                                        weatherWidget(Alignment.End)
                                     }
                                 }
                             }
 
                             ClockWidgetPosition.TOP_RIGHT -> {
-                                if (topBarContent != null) {
+                                if (topBarContent != null || weatherSlot == WeatherRenderSlot.HEADER_START_BELOW_BAR) {
+                                    Column(
+                                        horizontalAlignment = Alignment.Start,
+                                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                                        modifier = Modifier.align(Alignment.TopStart)
+                                    ) {
+                                        topBarContent?.invoke()
+                                        if (weatherSlot == WeatherRenderSlot.HEADER_START_BELOW_BAR && weatherWidget != null) {
+                                            weatherWidget(Alignment.Start)
+                                        }
+                                    }
+                                }
+                                if (weatherSlot == WeatherRenderSlot.HEADER_START && weatherWidget != null && topBarContent == null) {
                                     Box(modifier = Modifier.align(Alignment.CenterStart)) {
-                                        topBarContent()
+                                        weatherWidget(Alignment.Start)
+                                    }
+                                }
+                                if (weatherSlot == WeatherRenderSlot.HEADER_CENTER && weatherWidget != null) {
+                                    Box(modifier = Modifier.align(Alignment.Center)) {
+                                        weatherWidget(Alignment.CenterHorizontally)
                                     }
                                 }
                                 Box(modifier = Modifier.align(Alignment.CenterEnd)) {
@@ -360,14 +496,51 @@ fun HomeHeroScaffold(
                             }
 
                             ClockWidgetPosition.CENTER -> {
-                                if (topBarContent != null) {
-                                    val barAlignment = if (launcherTheme == LauncherThemeStyle.FIRE_TV) {
-                                        Alignment.TopCenter
-                                    } else {
-                                        Alignment.CenterEnd
+                                if (weatherSlot == WeatherRenderSlot.HEADER_START && weatherWidget != null) {
+                                    Box(modifier = Modifier.align(Alignment.TopStart)) {
+                                        weatherWidget(Alignment.Start)
                                     }
-                                    Box(modifier = Modifier.align(barAlignment)) {
-                                        topBarContent()
+                                }
+                                if (launcherTheme == LauncherThemeStyle.FIRE_TV) {
+                                    if (topBarContent != null || weatherSlot == WeatherRenderSlot.HEADER_CENTER_BELOW_BAR) {
+                                        Column(
+                                            horizontalAlignment = Alignment.CenterHorizontally,
+                                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                                            modifier = Modifier.align(Alignment.TopCenter)
+                                        ) {
+                                            topBarContent?.invoke()
+                                            if (weatherSlot == WeatherRenderSlot.HEADER_CENTER_BELOW_BAR && weatherWidget != null) {
+                                                weatherWidget(Alignment.CenterHorizontally)
+                                            }
+                                        }
+                                    }
+                                    if (weatherSlot == WeatherRenderSlot.HEADER_END && weatherWidget != null) {
+                                        Box(modifier = Modifier.align(Alignment.TopEnd)) {
+                                            weatherWidget(Alignment.End)
+                                        }
+                                    }
+                                } else {
+                                    if (weatherSlot == WeatherRenderSlot.HEADER_CENTER && weatherWidget != null) {
+                                        Box(modifier = Modifier.align(Alignment.TopCenter)) {
+                                            weatherWidget(Alignment.CenterHorizontally)
+                                        }
+                                    }
+                                    if (topBarContent != null || weatherSlot == WeatherRenderSlot.HEADER_END_BELOW_BAR) {
+                                        Column(
+                                            horizontalAlignment = Alignment.End,
+                                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                                            modifier = Modifier.align(Alignment.TopEnd)
+                                        ) {
+                                            topBarContent?.invoke()
+                                            if (weatherSlot == WeatherRenderSlot.HEADER_END_BELOW_BAR && weatherWidget != null) {
+                                                weatherWidget(Alignment.End)
+                                            }
+                                        }
+                                    }
+                                    if (weatherSlot == WeatherRenderSlot.HEADER_END && weatherWidget != null && topBarContent == null) {
+                                        Box(modifier = Modifier.align(Alignment.TopEnd)) {
+                                            weatherWidget(Alignment.End)
+                                        }
                                     }
                                 }
                             }
@@ -452,6 +625,24 @@ fun HomeHeroScaffold(
                                 .padding(top = extraTopPadding)
                         ) {
                             appShelf(menuCentered)
+                        }
+                    }
+
+                    if (weatherWidget != null &&
+                        (weatherSlot == WeatherRenderSlot.BODY_BOTTOM_END ||
+                            weatherSlot == WeatherRenderSlot.BODY_BOTTOM_END_ABOVE_DOCK)
+                    ) {
+                        val bottomOffset = if (weatherSlot == WeatherRenderSlot.BODY_BOTTOM_END_ABOVE_DOCK) {
+                            152.dp
+                        } else {
+                            if (visibleChannels.isNotEmpty()) 12.dp else 0.dp
+                        }
+                        Box(
+                            modifier = Modifier
+                                .align(Alignment.BottomEnd)
+                                .padding(end = endInset, bottom = bottomOffset)
+                        ) {
+                            weatherWidget(Alignment.End)
                         }
                     }
                 }

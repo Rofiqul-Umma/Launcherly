@@ -33,4 +33,8 @@ class ClockSettingsViewModel @Inject constructor(
     fun toggleHideDateTime() {
         clockSettingsService.setHideDateTime(!settings.value.hideDateTime)
     }
+
+    fun reloadFromPrefs() {
+        clockSettingsService.reloadFromPrefs()
+    }
 }

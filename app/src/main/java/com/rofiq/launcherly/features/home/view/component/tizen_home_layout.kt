@@ -22,9 +22,12 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.Input
 import androidx.compose.material.icons.filled.Apps
+import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Star
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Wifi
 import androidx.compose.material.icons.filled.WifiOff
 import androidx.compose.material3.Icon
@@ -56,10 +59,12 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.rofiq.launcherly.common.color.TVColors
 import com.rofiq.launcherly.common.input.onTvConfirm
+import com.rofiq.launcherly.features.home.model.AppInfoModel
 import com.rofiq.launcherly.features.home.view.homeAccentColor
 import com.rofiq.launcherly.features.home.view_model.HomeViewModel
 import com.rofiq.launcherly.features.home_layout.model.HomeWidgetSettings
 import com.rofiq.launcherly.features.home_layout.model.LauncherThemeStyle
+import com.rofiq.launcherly.features.home_layout.model.WeatherRenderSlot
 import com.rofiq.launcherly.features.tv_channels.model.TvChannelProgram
 import com.rofiq.launcherly.features.tv_channels.model.TvChannelRow
 
@@ -71,8 +76,17 @@ fun TizenHomeOverlay(
     isConnected: Boolean,
     isRailFocused: Boolean,
     toggleAppsFocusRequester: FocusRequester,
+    searchFocusRequester: FocusRequester? = null,
+    inputsFocusRequester: FocusRequester? = null,
+    quickFocusRequester: FocusRequester? = null,
+    settingsFocusRequester: FocusRequester? = null,
+    wifiFocusRequester: FocusRequester? = null,
+    connectedInputsCount: Int = 0,
     onRailFocusChanged: (Int, Boolean) -> Unit,
     onToggleShowAllApps: () -> Unit,
+    onOpenSearch: () -> Unit = {},
+    onOpenInputs: () -> Unit = {},
+    onOpenQuickPanel: () -> Unit = {},
     onOpenSettings: () -> Unit,
     onOpenNetwork: () -> Unit,
     clockWidget: @Composable (Alignment.Horizontal) -> Unit,
@@ -82,6 +96,10 @@ fun TizenHomeOverlay(
     onOpenProgram: (TvChannelProgram) -> Unit = {},
     onChannelFocusChanged: (Boolean) -> Unit = {},
     onOpenFavoritesSettings: (() -> Unit)? = null,
+    onAppLongPress: ((AppInfoModel) -> Unit)? = null,
+    kidsModeEnabled: Boolean = false,
+    weatherSlot: WeatherRenderSlot = WeatherRenderSlot.NONE,
+    weatherWidget: (@Composable (Alignment.Horizontal) -> Unit)? = null,
 ) {
     val tizenStartInset = 32.dp
     val tizenEndInset = 48.dp
@@ -91,8 +109,17 @@ fun TizenHomeOverlay(
             showAllApps = showAllApps,
             isConnected = isConnected,
             toggleAppsFocusRequester = toggleAppsFocusRequester,
+            searchFocusRequester = searchFocusRequester,
+            inputsFocusRequester = inputsFocusRequester,
+            quickFocusRequester = quickFocusRequester,
+            settingsFocusRequester = settingsFocusRequester,
+            wifiFocusRequester = wifiFocusRequester,
+            connectedInputsCount = connectedInputsCount,
             onItemFocusChanged = onRailFocusChanged,
             onToggleShowAllApps = onToggleShowAllApps,
+            onOpenSearch = onOpenSearch,
+            onOpenInputs = onOpenInputs,
+            onOpenQuickPanel = onOpenQuickPanel,
             onOpenSettings = onOpenSettings,
             onOpenNetwork = onOpenNetwork
         )
@@ -105,6 +132,8 @@ fun TizenHomeOverlay(
             visibleChannels = visibleChannels,
             channelsListState = channelsListState,
             heroKey = "tizen_hero",
+            weatherSlot = weatherSlot,
+            weatherWidget = weatherWidget,
             topBarContent = null,
             clockWidget = clockWidget,
             appShelf = { centered ->
@@ -119,9 +148,11 @@ fun TizenHomeOverlay(
                     firstItemFocusRequester = dockFocusRequester,
                     loadingColor = widgetSettings.launcherTheme.homeAccentColor,
                     showAllApps = showAllApps,
+                    kidsModeEnabled = kidsModeEnabled,
                     onOpenFavoritesSettings = onOpenFavoritesSettings,
                     onSwitchToAllApps = onToggleShowAllApps,
-                    onRetry = { homeVM.refreshApps() }
+                    onRetry = { homeVM.refreshApps() },
+                    onAppLongPress = onAppLongPress
                 )
             },
             onOpenProgram = onOpenProgram,
@@ -143,6 +174,15 @@ fun TizenNavigationRail(
     onOpenSettings: () -> Unit,
     onOpenNetwork: () -> Unit,
     modifier: Modifier = Modifier,
+    searchFocusRequester: FocusRequester? = null,
+    inputsFocusRequester: FocusRequester? = null,
+    quickFocusRequester: FocusRequester? = null,
+    settingsFocusRequester: FocusRequester? = null,
+    wifiFocusRequester: FocusRequester? = null,
+    @Suppress("UNUSED_PARAMETER") connectedInputsCount: Int = 0,
+    onOpenSearch: () -> Unit = {},
+    onOpenInputs: () -> Unit = {},
+    onOpenQuickPanel: () -> Unit = {},
 ) {
     Column(
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -160,11 +200,11 @@ fun TizenNavigationRail(
                     strokeWidth = 1.dp.toPx()
                 )
             }
-            .padding(start = 16.dp, end = 8.dp, top = 32.dp, bottom = 32.dp)
+            .padding(start = 16.dp, end = 8.dp, top = 16.dp, bottom = 16.dp)
     ) {
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(20.dp)
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             TizenRailItem(
                 icon = if (showAllApps) Icons.Default.Star else Icons.Default.Apps,
@@ -175,18 +215,52 @@ fun TizenNavigationRail(
                 onFocusChanged = { onItemFocusChanged(0, it) },
                 onConfirm = onToggleShowAllApps
             )
+
+            TizenRailItem(
+                icon = Icons.Default.Search,
+                label = "Search",
+                isFirst = false,
+                isLast = false,
+                focusRequester = searchFocusRequester,
+                onFocusChanged = { onItemFocusChanged(1, it) },
+                onConfirm = onOpenSearch,
+                modifier = Modifier.testTag("home_search_button")
+            )
+
+            TizenRailItem(
+                icon = Icons.AutoMirrored.Filled.Input,
+                label = "Inputs",
+                isFirst = false,
+                isLast = false,
+                focusRequester = inputsFocusRequester,
+                onFocusChanged = { onItemFocusChanged(2, it) },
+                onConfirm = onOpenInputs,
+                modifier = Modifier.testTag("home_inputs_button")
+            )
+
+            TizenRailItem(
+                icon = Icons.Default.Tune,
+                label = "Quick",
+                isFirst = false,
+                isLast = false,
+                focusRequester = quickFocusRequester,
+                onFocusChanged = { onItemFocusChanged(3, it) },
+                onConfirm = onOpenQuickPanel,
+                modifier = Modifier.testTag("home_quick_button")
+            )
         }
 
         Column(
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(18.dp)
+            verticalArrangement = Arrangement.spacedBy(8.dp)
         ) {
             TizenRailItem(
                 icon = Icons.Default.Settings,
                 label = "Settings",
                 isFirst = false,
                 isLast = false,
-                onFocusChanged = { onItemFocusChanged(1, it) },
+                focusRequester = settingsFocusRequester,
+                onFocusChanged = { onItemFocusChanged(4, it) },
                 onConfirm = onOpenSettings
             )
 
@@ -196,7 +270,8 @@ fun TizenNavigationRail(
                 isFirst = false,
                 isLast = true,
                 statusDotColor = if (isConnected) Color(0xFF4ADE80) else Color(0xFFF87171),
-                onFocusChanged = { onItemFocusChanged(2, it) },
+                focusRequester = wifiFocusRequester,
+                onFocusChanged = { onItemFocusChanged(5, it) },
                 onConfirm = onOpenNetwork
             )
         }
@@ -213,6 +288,7 @@ private fun TizenRailItem(
     statusDotColor: Color? = null,
     onFocusChanged: (Boolean) -> Unit,
     onConfirm: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     var isFocused by remember { mutableStateOf(false) }
     val scaleState = animateFloatAsState(
@@ -226,7 +302,7 @@ private fun TizenRailItem(
 
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
+        modifier = modifier
             .fillMaxWidth()
             .graphicsLayer {
                 val s = scaleState.value
@@ -262,7 +338,7 @@ private fun TizenRailItem(
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
-                        .size(44.dp)
+                        .size(38.dp)
                         .background(
                             color = if (isFocused) Color(0xFFF4F6FA) else Color.White.copy(alpha = 0.12f),
                             shape = CircleShape
@@ -279,7 +355,7 @@ private fun TizenRailItem(
                         imageVector = icon,
                         contentDescription = label,
                         tint = if (isFocused) Color(0xFF121418) else TVColors.OnSurface,
-                        modifier = Modifier.size(21.dp)
+                        modifier = Modifier.size(19.dp)
                     )
                 }
 
@@ -293,11 +369,11 @@ private fun TizenRailItem(
                 }
             }
 
-            Spacer(modifier = Modifier.height(5.dp))
+            Spacer(modifier = Modifier.height(3.dp))
 
             Text(
                 text = label,
-                fontSize = 13.sp,
+                fontSize = 12.sp,
                 fontWeight = if (isFocused) FontWeight.SemiBold else FontWeight.Normal,
                 color = if (isFocused) TVColors.OnSurface else TVColors.OnSurfaceVariant,
                 maxLines = 1,

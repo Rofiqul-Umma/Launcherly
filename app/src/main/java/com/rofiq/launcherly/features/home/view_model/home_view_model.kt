@@ -2,6 +2,7 @@ package com.rofiq.launcherly.features.home.view_model
 
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import com.rofiq.launcherly.features.home.model.AppInfoModel
 import com.rofiq.launcherly.features.home.service.HomeService
 import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.CancellationException
@@ -23,10 +24,16 @@ class HomeViewModel @Inject constructor(
     private val _showAllApps = MutableStateFlow(false)
     val showAllApps: StateFlow<Boolean> = _showAllApps.asStateFlow()
 
+    private val _allApps = MutableStateFlow<List<AppInfoModel>>(emptyList())
+    val allApps: StateFlow<List<AppInfoModel>> = _allApps.asStateFlow()
+
+    private val _hiddenApps = MutableStateFlow<List<AppInfoModel>>(emptyList())
+    val hiddenApps: StateFlow<List<AppInfoModel>> = _hiddenApps.asStateFlow()
+
     private var fetchJob: Job? = null
 
     init {
-        fetchFavoriteApps()
+        refreshApps()
     }
 
     fun setShowAllApps(showAll: Boolean) {
@@ -55,6 +62,9 @@ class HomeViewModel @Inject constructor(
         fetchJob?.cancel()
         fetchJob = viewModelScope.launch {
             try {
+                val allVisible = homeService.fetchInstalledApps()
+                _allApps.value = allVisible
+                _hiddenApps.value = homeService.fetchHiddenApps()
                 val apps = homeService.fetchFavoriteApps()
                 _homeState.value =
                     if (apps.isEmpty()) HomeEmptyFetchAppsState
@@ -72,6 +82,8 @@ class HomeViewModel @Inject constructor(
         fetchJob = viewModelScope.launch {
             try {
                 val apps = homeService.fetchAllApps()
+                _allApps.value = apps
+                _hiddenApps.value = homeService.fetchHiddenApps()
                 _homeState.value =
                     if (apps.isEmpty()) HomeEmptyFetchAppsState
                     else HomeLoadedFetchAppState(apps)
@@ -81,5 +93,40 @@ class HomeViewModel @Inject constructor(
                 _homeState.value = HomeErrorFetchAppsState(e.message ?: "Error fetching apps")
             }
         }
+    }
+
+    fun isFavorite(packageName: String): Boolean = homeService.isFavoriteApp(packageName)
+
+    fun moveApp(packageName: String, delta: Int) {
+        val currentVisible = (_homeState.value as? HomeLoadedFetchAppState)
+            ?.apps
+            ?.map { it.packageName }
+            ?: _allApps.value.map { it.packageName }
+        homeService.moveApp(packageName, currentVisible, delta)
+        refreshApps()
+    }
+
+    fun toggleFavorite(app: AppInfoModel): Boolean {
+        val nowFavorite = homeService.toggleFavoriteApp(app)
+        refreshApps()
+        return nowFavorite
+    }
+
+    fun hideApp(packageName: String) {
+        homeService.hideApp(packageName)
+        refreshApps()
+    }
+
+    fun unhideApp(packageName: String) {
+        homeService.unhideApp(packageName)
+        refreshApps()
+    }
+
+    fun openAppInfo(packageName: String) {
+        homeService.openAppInfo(packageName)
+    }
+
+    fun uninstallApp(packageName: String) {
+        homeService.uninstallApp(packageName)
     }
 }

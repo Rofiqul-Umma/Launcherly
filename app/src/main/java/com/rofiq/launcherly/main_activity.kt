@@ -23,23 +23,32 @@ import androidx.navigation.compose.rememberNavController
 import com.rofiq.launcherly.common.color.TVColors
 import com.rofiq.launcherly.common.text_style.ProvideTvTypography
 import com.rofiq.launcherly.features.app_change_receiver.receiver.AppChangeReceiver
+import com.rofiq.launcherly.features.app_management.view.HiddenAppsSettingsPage
 import com.rofiq.launcherly.features.auth.view.LoginPage
 import com.rofiq.launcherly.features.background_settings.view.BackgroundSettingsStep
 import com.rofiq.launcherly.features.background_settings.view.TVFilePicker
 import com.rofiq.launcherly.features.background_settings.view_model.BackgroundSettingsViewModel
+import com.rofiq.launcherly.features.backup_sync.view.BackupSyncSettingsPage
 import com.rofiq.launcherly.features.check_internet.view_model.CheckInternetViewModel
 import com.rofiq.launcherly.features.check_login.view.CheckLoginPage
 import com.rofiq.launcherly.features.clock_settings.view_model.ClockSettingsViewModel
 import com.rofiq.launcherly.features.favorite_apps.view.FavoriteAppsSettingsPage
 import com.rofiq.launcherly.features.fetch_date_time.view_model.FetchDateTimeViewModel
 import com.rofiq.launcherly.features.guided_settings.view.GuidedSettingsStep
+import com.rofiq.launcherly.features.hardware_alerts.view_model.HardwareAlertsViewModel
 import com.rofiq.launcherly.features.home.view.HomePage
 import com.rofiq.launcherly.features.home.view_model.HomeViewModel
 import com.rofiq.launcherly.features.home_layout.view.HomeWidgetSettingsPage
 import com.rofiq.launcherly.features.home_layout.view_model.HomeWidgetSettingsViewModel
+import com.rofiq.launcherly.features.now_playing.view_model.NowPlayingViewModel
+import com.rofiq.launcherly.features.parental_controls.view.ParentalControlsSettingsPage
+import com.rofiq.launcherly.features.parental_controls.view_model.ParentalControlsViewModel
+import com.rofiq.launcherly.features.quick_panel.view_model.QuickPanelViewModel
 import com.rofiq.launcherly.features.time_change_receiver.receiver.TimeChangeReceiver
 import com.rofiq.launcherly.features.tv_channels.view.TvChannelsSettingsPage
 import com.rofiq.launcherly.features.tv_channels.view_model.TvChannelsViewModel
+import com.rofiq.launcherly.features.tv_inputs.view_model.TvInputsViewModel
+import com.rofiq.launcherly.features.weather.view_model.WeatherViewModel
 import dagger.hilt.android.AndroidEntryPoint
 
 @AndroidEntryPoint
@@ -52,6 +61,12 @@ class MainActivity : ComponentActivity() {
     private val checkInternetVM: CheckInternetViewModel by viewModels()
     private val homeWidgetSettingsVM: HomeWidgetSettingsViewModel by viewModels()
     private val tvChannelsVM: TvChannelsViewModel by viewModels()
+    private val tvInputsVM: TvInputsViewModel by viewModels()
+    private val weatherVM: WeatherViewModel by viewModels()
+    private val nowPlayingVM: NowPlayingViewModel by viewModels()
+    private val quickPanelVM: QuickPanelViewModel by viewModels()
+    private val hardwareAlertsVM: HardwareAlertsViewModel by viewModels()
+    private val parentalVM: ParentalControlsViewModel by viewModels()
 
     private var appReceiver: AppChangeReceiver? = null
     private var timeReceiver: TimeChangeReceiver? = null
@@ -95,7 +110,13 @@ class MainActivity : ComponentActivity() {
                                     clockSettingsVM = clockSettingsVM,
                                     backgroundVM = backgroundVM,
                                     homeWidgetSettingsVM = homeWidgetSettingsVM,
-                                    tvChannelsVM = tvChannelsVM
+                                    tvChannelsVM = tvChannelsVM,
+                                    tvInputsVM = tvInputsVM,
+                                    weatherVM = weatherVM,
+                                    nowPlayingVM = nowPlayingVM,
+                                    quickPanelVM = quickPanelVM,
+                                    hardwareAlertsVM = hardwareAlertsVM,
+                                    parentalVM = parentalVM
                                 )
                             }
                             composable("guided_settings") {
@@ -130,6 +151,7 @@ class MainActivity : ComponentActivity() {
                                 HomeWidgetSettingsPage(
                                     homeWidgetSettingsVM = homeWidgetSettingsVM,
                                     clockSettingsVM = clockSettingsVM,
+                                    weatherVM = weatherVM,
                                     navController = navController
                                 )
                             }
@@ -138,6 +160,33 @@ class MainActivity : ComponentActivity() {
                                     navController = navController,
                                     tvChannelsVM = tvChannelsVM,
                                     homeWidgetSettingsVM = homeWidgetSettingsVM
+                                )
+                            }
+                            composable("hidden_apps_settings") {
+                                HiddenAppsSettingsPage(
+                                    navController = navController,
+                                    homeVM = homeVM,
+                                    homeWidgetSettingsVM = homeWidgetSettingsVM
+                                )
+                            }
+                            composable("parental_controls_settings") {
+                                ParentalControlsSettingsPage(
+                                    navController = navController,
+                                    parentalVM = parentalVM,
+                                    homeVM = homeVM,
+                                    homeWidgetSettingsVM = homeWidgetSettingsVM
+                                )
+                            }
+                            composable("backup_sync_settings") {
+                                BackupSyncSettingsPage(
+                                    navController = navController,
+                                    homeVM = homeVM,
+                                    homeWidgetSettingsVM = homeWidgetSettingsVM,
+                                    clockSettingsVM = clockSettingsVM,
+                                    weatherVM = weatherVM,
+                                    backgroundVM = backgroundVM,
+                                    tvChannelsVM = tvChannelsVM,
+                                    parentalVM = parentalVM
                                 )
                             }
                         }

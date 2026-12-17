@@ -31,7 +31,9 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.AddToQueue
+import androidx.compose.material.icons.filled.Autorenew
 import androidx.compose.material.icons.filled.Check
+import androidx.compose.material.icons.filled.NightsStay
 import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -109,13 +111,28 @@ fun BackgroundSettingsStep(
     homeWidgetSettingsVM: HomeWidgetSettingsViewModel = hiltViewModel(),
 ) {
     val backgroundState by backgroundVM.backgroundSettingsState.collectAsState()
+    val ambienceSettings by backgroundVM.ambienceSettings.collectAsState()
     val widgetSettings by homeWidgetSettingsVM.settings.collectAsState()
     val context = LocalContext.current
 
     TvSettingsScreenShell(
         title = "Background Settings",
         subtitle = "Choose a curated wallpaper, ambient video, or local file",
-        launcherTheme = widgetSettings.launcherTheme
+        launcherTheme = widgetSettings.launcherTheme,
+        trailingHeaderContent = {
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                AmbienceHeaderPill(
+                    icon = Icons.Default.Autorenew,
+                    label = "Rotate: ${ambienceSettings.rotationInterval.label}",
+                    onClick = { backgroundVM.cycleRotationInterval() }
+                )
+                AmbienceHeaderPill(
+                    icon = Icons.Default.NightsStay,
+                    label = "Night Dim: ${ambienceSettings.nightDimmingMode.label}",
+                    onClick = { backgroundVM.cycleNightDimmingMode() }
+                )
+            }
+        }
     ) {
         when (val state = backgroundState) {
             is BackgroundSettingsLoading -> {
@@ -198,6 +215,51 @@ fun BackgroundSettingsStep(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun AmbienceHeaderPill(
+    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    label: String,
+    onClick: () -> Unit,
+) {
+    var isFocused by remember { mutableStateOf(false) }
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(7.dp),
+        modifier = Modifier
+            .height(38.dp)
+            .onFocusChanged { isFocused = it.isFocused }
+            .onTvConfirm(onConfirm = onClick)
+            .focusable()
+            .clip(CircleShape)
+            .background(
+                color = if (isFocused) TVColors.OnSurface else TVColors.SurfaceVariant.copy(alpha = 0.85f),
+                shape = CircleShape
+            )
+            .border(
+                width = if (isFocused) 2.dp else 1.dp,
+                color = if (isFocused) Color.White else Color.White.copy(alpha = 0.16f),
+                shape = CircleShape
+            )
+            .padding(horizontal = 14.dp)
+    ) {
+        Icon(
+            imageVector = icon,
+            contentDescription = null,
+            tint = if (isFocused) TVColors.Background else TVColors.OnSurface,
+            modifier = Modifier.size(16.dp)
+        )
+        Text(
+            text = label,
+            style = TVTypography.BodySmall.copy(
+                color = if (isFocused) TVColors.Background else TVColors.OnSurface,
+                fontSize = 12.sp,
+                fontWeight = FontWeight.SemiBold
+            ),
+            maxLines = 1
+        )
     }
 }
 

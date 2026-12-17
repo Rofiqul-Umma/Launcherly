@@ -14,13 +14,18 @@ import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.DefaultLoadControl
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.exoplayer.trackselection.DefaultTrackSelector
+import com.rofiq.launcherly.features.background_settings.model.AmbienceSettings
 import com.rofiq.launcherly.features.background_settings.model.BackgroundSetting
 import com.rofiq.launcherly.features.background_settings.model.BackgroundSourceType
 import com.rofiq.launcherly.features.background_settings.model.BackgroundType
+import com.rofiq.launcherly.features.background_settings.model.WallpaperRotationInterval
+import com.rofiq.launcherly.features.background_settings.model.pickNextRotatedBackground
 import com.rofiq.launcherly.features.background_settings.service.BackgroundSettingsService
 import com.rofiq.launcherly.features.background_settings.utils.LocalFileUtils
 import com.rofiq.launcherly.utils.GoogleDriveUtils
 import dagger.hilt.android.lifecycle.HiltViewModel
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -50,12 +55,62 @@ class BackgroundSettingsViewModel @Inject constructor(
     private val _videoFrameRendered = MutableStateFlow(false)
     val videoFrameRendered: StateFlow<Boolean> = _videoFrameRendered.asStateFlow()
 
+    private val _ambienceSettings = MutableStateFlow(backgroundSettingsService.getAmbienceSettings())
+    val ambienceSettings: StateFlow<AmbienceSettings> = _ambienceSettings.asStateFlow()
+
     private var currentPlayerUrl: String? = null
     private var appContext: Context? = null
+    private var rotationJob: Job? = null
 
     init {
         viewModelScope.launch {
             loadBackgroundSettings()
+        }
+        restartRotationTicker()
+    }
+
+    fun cycleRotationInterval() {
+        val next = _ambienceSettings.value.copy(
+            rotationInterval = _ambienceSettings.value.rotationInterval.next()
+        )
+        backgroundSettingsService.saveAmbienceSettings(next)
+        _ambienceSettings.value = next
+        restartRotationTicker()
+    }
+
+    fun cycleNightDimmingMode() {
+        val next = _ambienceSettings.value.copy(
+            nightDimmingMode = _ambienceSettings.value.nightDimmingMode.next()
+        )
+        backgroundSettingsService.saveAmbienceSettings(next)
+        _ambienceSettings.value = next
+    }
+
+    fun reloadAmbienceSettings() {
+        _ambienceSettings.value = backgroundSettingsService.getAmbienceSettings()
+        restartRotationTicker()
+    }
+
+    private fun restartRotationTicker() {
+        rotationJob?.cancel()
+        val interval = _ambienceSettings.value.rotationInterval
+        if (interval == WallpaperRotationInterval.OFF) return
+        rotationJob = viewModelScope.launch {
+            while (true) {
+                delay(interval.minutes * 60_000L)
+                val loaded = _backgroundSettingsState.value as? BackgroundSettingsLoaded ?: continue
+                val nextBg = pickNextRotatedBackground(
+                    current = loaded.currentBackground,
+                    pool = loaded.availableBackgrounds
+                ) ?: continue
+                val ctx = appContext
+                if (ctx != null) {
+                    setBackground(nextBg, ctx)
+                } else {
+                    backgroundSettingsService.setBackground(nextBg)
+                    _backgroundSettingsState.value = loaded.copy(currentBackground = nextBg)
+                }
+            }
         }
     }
 
@@ -304,6 +359,7 @@ class BackgroundSettingsViewModel @Inject constructor(
     }
 
     override fun onCleared() {
+        rotationJob?.cancel()
         super.onCleared()
         releasePlayer()
     }

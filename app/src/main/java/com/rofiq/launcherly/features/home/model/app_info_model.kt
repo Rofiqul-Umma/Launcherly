@@ -10,5 +10,7 @@ data class AppInfoModel(
     val packageName: String,
     val icon: Drawable?,
     val launcherIntent: Intent?,
-    val banner: Drawable? = null
+    val banner: Drawable? = null,
+    val isGame: Boolean = false,
+    val isSideloaded: Boolean = false,
 )

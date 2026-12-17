@@ -180,7 +180,7 @@ fun TvChannelRowSection(
                     .padding(horizontal = 10.dp, vertical = 3.dp)
             ) {
                 Text(
-                    text = channel.appName.uppercase(),
+                    text = channel.appName,
                     style = TVTypography.BodySmall.copy(
                         color = Color.White.copy(alpha = 0.88f),
                         fontSize = 12.sp,

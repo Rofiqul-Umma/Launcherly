@@ -27,9 +27,12 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.AccountCircle
 import androidx.compose.material.icons.filled.Apps
+import androidx.compose.material.icons.filled.CloudUpload
 import androidx.compose.material.icons.filled.LiveTv
+import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material.icons.filled.Wallpaper
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -156,6 +159,24 @@ fun GuidedSettingsStep(
             action = { navController.navigate("tv_channels_settings") }
         ),
         SettingsItem(
+            title = "Hidden Apps",
+            description = "Restore apps hidden from Home & All Apps",
+            icon = Icons.Default.VisibilityOff,
+            action = { navController.navigate("hidden_apps_settings") }
+        ),
+        SettingsItem(
+            title = "Parental & Kids Mode",
+            description = "4-digit PIN lock & Kids Mode app filter",
+            icon = Icons.Default.Lock,
+            action = { navController.navigate("parental_controls_settings") }
+        ),
+        SettingsItem(
+            title = "Backup & Restore",
+            description = "Export or restore layout, favorites & settings",
+            icon = Icons.Default.CloudUpload,
+            action = { navController.navigate("backup_sync_settings") }
+        ),
+        SettingsItem(
             title = "Account",
             description = accountDescription,
             icon = Icons.Default.AccountCircle,
@@ -235,6 +256,9 @@ fun TwoPaneSettingsContent(
         "Favorite Apps" -> "Choose which installed apps appear directly on your Home dock."
         "Home Widgets & Layout" -> "Choose Glassmorphism, Tizen TV OS, Fire TV, or Zen Mode, plus clock, date, and app dock layout."
         "Home Channels" -> "Manage Android TV content rows from SmartTube, YouTube, Plex, Kodi, and Watch Next below your app dock."
+        "Hidden Apps" -> "View and unhide apps you previously hid from the Home dock or All Apps drawer."
+        "Parental & Kids Mode" -> "Set a 4-digit PIN to lock Settings and curate which apps appear in Kids Mode."
+        "Backup & Restore" -> "Export or restore your theme, widgets, favorites, custom app order, weather, and ambience settings."
         "Clock Format" -> "Press OK to cycle through 12-hour, 24-hour, and seconds formats."
         "Date Format" -> "Press OK to switch between full weekday and numeric date formats."
         "Account" -> if (isSignedIn) {
@@ -557,7 +581,7 @@ private fun TwoPaneSettingsRow(
 
             if (isToggle) {
                 TvSettingsToggleBadge(
-                    text = if (toggleOn) "ON" else "OFF",
+                    text = if (toggleOn) "On" else "Off",
                     isActive = toggleOn,
                     isOnLightSurface = isOnLightSurface
                 )

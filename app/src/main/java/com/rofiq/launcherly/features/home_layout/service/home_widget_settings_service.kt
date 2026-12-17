@@ -49,13 +49,21 @@ class HomeWidgetSettingsService(private val sharedPrefs: SharedPrefsHelper) {
 
     fun resetDefaults() {
         val defaults = HomeWidgetSettings()
-        sharedPrefs.saveString(KEY_LAUNCHER_THEME, defaults.launcherTheme.name)
-        sharedPrefs.saveString(KEY_CLOCK_WIDGET_STYLE, defaults.clockWidgetStyle.name)
-        sharedPrefs.saveString(KEY_DATE_WIDGET_STYLE, defaults.dateWidgetStyle.name)
-        sharedPrefs.saveString(KEY_CLOCK_WIDGET_POSITION, defaults.clockPosition.name)
-        sharedPrefs.saveString(KEY_MENU_ROW_STYLE, defaults.menuRowStyle.name)
-        sharedPrefs.saveString(KEY_MENU_ROW_POSITION, defaults.menuRowPosition.name)
-        _settings.value = defaults
+        saveAll(defaults)
+    }
+
+    fun saveAll(settings: HomeWidgetSettings) {
+        sharedPrefs.saveString(KEY_LAUNCHER_THEME, settings.launcherTheme.name)
+        sharedPrefs.saveString(KEY_CLOCK_WIDGET_STYLE, settings.clockWidgetStyle.name)
+        sharedPrefs.saveString(KEY_DATE_WIDGET_STYLE, settings.dateWidgetStyle.name)
+        sharedPrefs.saveString(KEY_CLOCK_WIDGET_POSITION, settings.clockPosition.name)
+        sharedPrefs.saveString(KEY_MENU_ROW_STYLE, settings.menuRowStyle.name)
+        sharedPrefs.saveString(KEY_MENU_ROW_POSITION, settings.menuRowPosition.name)
+        _settings.value = settings
+    }
+
+    fun reloadFromPrefs() {
+        _settings.value = loadFromPrefs()
     }
 
     private fun loadFromPrefs(): HomeWidgetSettings {

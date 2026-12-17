@@ -28,6 +28,17 @@ class ClockSettingsService(private val sharedPrefs: SharedPrefsHelper) {
         _settings.value = _settings.value.copy(hideDateTime = hide)
     }
 
+    fun saveAll(settings: ClockSettings) {
+        sharedPrefs.saveString(KEY_CLOCK_STYLE, settings.clockStyle.name)
+        sharedPrefs.saveString(KEY_DATE_STYLE, settings.dateStyle.name)
+        sharedPrefs.saveBoolean(KEY_HIDE_DATE_TIME, settings.hideDateTime)
+        _settings.value = settings
+    }
+
+    fun reloadFromPrefs() {
+        _settings.value = loadFromPrefs()
+    }
+
     private fun loadFromPrefs(): ClockSettings {
         val clockStyle = runCatching {
             ClockStyle.valueOf(sharedPrefs.getString(KEY_CLOCK_STYLE, ClockStyle.TWELVE_HOUR.name))

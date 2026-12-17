@@ -28,16 +28,20 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.EventNote
 import androidx.compose.material.icons.filled.Apps
+import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CalendarMonth
 import androidx.compose.material.icons.filled.GridView
+import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.OpenWith
 import androidx.compose.material.icons.filled.Palette
 import androidx.compose.material.icons.filled.RestartAlt
 import androidx.compose.material.icons.filled.Schedule
+import androidx.compose.material.icons.filled.Thermostat
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material.icons.filled.WbSunny
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
@@ -95,7 +99,12 @@ import com.rofiq.launcherly.features.home_layout.model.HomeWidgetSettings
 import com.rofiq.launcherly.features.home_layout.model.LauncherThemeStyle
 import com.rofiq.launcherly.features.home_layout.model.MenuRowPosition
 import com.rofiq.launcherly.features.home_layout.model.MenuRowStyle
+import com.rofiq.launcherly.features.home_layout.model.WeatherRenderSlot
+import com.rofiq.launcherly.features.home_layout.model.resolveWeatherRenderSlot
 import com.rofiq.launcherly.features.home_layout.view_model.HomeWidgetSettingsViewModel
+import com.rofiq.launcherly.features.weather.model.WeatherSettings
+import com.rofiq.launcherly.features.weather.model.WeatherWidgetStyle
+import com.rofiq.launcherly.features.weather.view_model.WeatherViewModel
 import kotlinx.coroutines.delay
 import java.text.SimpleDateFormat
 import java.util.Date
@@ -121,14 +130,17 @@ private data class WidgetOptionRow(
 fun HomeWidgetSettingsPage(
     homeWidgetSettingsVM: HomeWidgetSettingsViewModel = hiltViewModel(),
     clockSettingsVM: ClockSettingsViewModel = hiltViewModel(),
+    weatherVM: WeatherViewModel = hiltViewModel(),
     @Suppress("UNUSED_PARAMETER") navController: NavController,
 ) {
     val settings by homeWidgetSettingsVM.settings.collectAsState()
     val clockSettings by clockSettingsVM.settings.collectAsState()
+    val weatherUiState by weatherVM.uiState.collectAsState()
 
     HomeWidgetSettingsContent(
         settings = settings,
         clockSettings = clockSettings,
+        weatherSettings = weatherUiState.settings,
         onCycleLauncherTheme = { homeWidgetSettingsVM.cycleLauncherTheme() },
         onPreviousLauncherTheme = { homeWidgetSettingsVM.previousLauncherTheme() },
         onToggleShowClockAndDate = { clockSettingsVM.toggleHideDateTime() },
@@ -146,7 +158,18 @@ fun HomeWidgetSettingsPage(
         onPreviousMenuRowStyle = { homeWidgetSettingsVM.previousMenuRowStyle() },
         onCycleMenuRowPosition = { homeWidgetSettingsVM.cycleMenuRowPosition() },
         onPreviousMenuRowPosition = { homeWidgetSettingsVM.previousMenuRowPosition() },
-        onResetDefaults = { homeWidgetSettingsVM.resetDefaults() }
+        onToggleWeatherEnabled = { weatherVM.setEnabled(!weatherUiState.settings.enabled) },
+        onCycleWeatherStyle = { weatherVM.cycleWidgetStyle(1) },
+        onPreviousWeatherStyle = { weatherVM.cycleWidgetStyle(-1) },
+        onCycleWeatherPosition = { weatherVM.cycleWidgetPosition(1) },
+        onPreviousWeatherPosition = { weatherVM.cycleWidgetPosition(-1) },
+        onCycleWeatherCity = { weatherVM.cycleCity(1) },
+        onPreviousWeatherCity = { weatherVM.cycleCity(-1) },
+        onToggleWeatherUnit = { weatherVM.toggleUnit() },
+        onResetDefaults = {
+            homeWidgetSettingsVM.resetDefaults()
+            weatherVM.resetLayoutDefaults()
+        }
     )
 }
 
@@ -173,6 +196,15 @@ fun HomeWidgetSettingsContent(
     onPreviousClockPosition: () -> Unit = onCycleClockPosition,
     onPreviousMenuRowStyle: () -> Unit = onCycleMenuRowStyle,
     onPreviousMenuRowPosition: () -> Unit = onCycleMenuRowPosition,
+    weatherSettings: WeatherSettings = WeatherSettings(),
+    onToggleWeatherEnabled: () -> Unit = {},
+    onCycleWeatherStyle: () -> Unit = {},
+    onPreviousWeatherStyle: () -> Unit = onCycleWeatherStyle,
+    onCycleWeatherPosition: () -> Unit = {},
+    onPreviousWeatherPosition: () -> Unit = onCycleWeatherPosition,
+    onCycleWeatherCity: () -> Unit = {},
+    onPreviousWeatherCity: () -> Unit = onCycleWeatherCity,
+    onToggleWeatherUnit: () -> Unit = {},
 ) {
     val isTizen = settings.launcherTheme == LauncherThemeStyle.TIZEN_OS
     val isFireTv = settings.launcherTheme == LauncherThemeStyle.FIRE_TV
@@ -282,6 +314,61 @@ fun HomeWidgetSettingsContent(
             onPrevious = onPreviousMenuRowPosition
         ),
         WidgetOptionRow(
+            title = "Show Weather",
+            description = if (weatherSettings.enabled) {
+                "Weather widget visible on Home"
+            } else {
+                "Weather widget hidden on Home"
+            },
+            icon = Icons.Default.WbSunny,
+            trailing = OptionTrailing.Toggle(weatherSettings.enabled),
+            onNext = onToggleWeatherEnabled
+        ),
+        WidgetOptionRow(
+            title = "Weather Style",
+            description = if (weatherSettings.enabled) {
+                "${weatherSettings.widgetStyle.label} · ${weatherSettings.widgetStyle.subtitle}"
+            } else {
+                "Turn on Show Weather to edit"
+            },
+            icon = Icons.Default.AutoAwesome,
+            trailing = OptionTrailing.Stepper(weatherSettings.widgetStyle.label),
+            enabled = weatherSettings.enabled,
+            onNext = onCycleWeatherStyle,
+            onPrevious = onPreviousWeatherStyle
+        ),
+        WidgetOptionRow(
+            title = "Weather Position",
+            description = if (weatherSettings.enabled) {
+                weatherSettings.widgetPosition.label
+            } else {
+                "Turn on Show Weather to edit"
+            },
+            icon = Icons.Default.OpenWith,
+            trailing = OptionTrailing.Stepper(weatherSettings.widgetPosition.label),
+            enabled = weatherSettings.enabled,
+            onNext = onCycleWeatherPosition,
+            onPrevious = onPreviousWeatherPosition
+        ),
+        WidgetOptionRow(
+            title = "Weather City",
+            description = if (weatherSettings.enabled) weatherSettings.cityName else "Turn on Show Weather to edit",
+            icon = Icons.Default.LocationOn,
+            trailing = OptionTrailing.Stepper(weatherSettings.cityName),
+            enabled = weatherSettings.enabled,
+            onNext = onCycleWeatherCity,
+            onPrevious = onPreviousWeatherCity
+        ),
+        WidgetOptionRow(
+            title = "Temperature Unit",
+            description = if (weatherSettings.useFahrenheit) "Fahrenheit (°F)" else "Celsius (°C)",
+            icon = Icons.Default.Thermostat,
+            trailing = OptionTrailing.Stepper(if (weatherSettings.useFahrenheit) "°F" else "°C"),
+            enabled = weatherSettings.enabled,
+            onNext = onToggleWeatherUnit,
+            onPrevious = onToggleWeatherUnit
+        ),
+        WidgetOptionRow(
             title = "Reset Layout",
             description = "Restore default Glassmorphism & positions",
             icon = Icons.Default.RestartAlt,
@@ -344,7 +431,8 @@ fun HomeWidgetSettingsContent(
 
                 LiveTvLayoutPreview(
                     settings = settings,
-                    clockSettings = clockSettings
+                    clockSettings = clockSettings,
+                    weatherSettings = weatherSettings
                 )
 
                 Row(
@@ -443,12 +531,21 @@ fun HomeWidgetSettingsContent(
 private fun LiveTvLayoutPreview(
     settings: HomeWidgetSettings,
     clockSettings: ClockSettings,
+    weatherSettings: WeatherSettings,
 ) {
     val isTizen = settings.launcherTheme == LauncherThemeStyle.TIZEN_OS
     val isFireTv = settings.launcherTheme == LauncherThemeStyle.FIRE_TV
     val isZen = settings.launcherTheme == LauncherThemeStyle.ZEN_MODE
     val menuCentered = settings.menuRowPosition == MenuRowPosition.BOTTOM_CENTER ||
         settings.menuRowPosition == MenuRowPosition.CENTER_BAND
+    val weatherSlot = resolveWeatherRenderSlot(
+        launcherTheme = settings.launcherTheme,
+        clockPosition = settings.clockPosition,
+        clockVisible = !clockSettings.hideDateTime,
+        menuRowPosition = settings.menuRowPosition,
+        weatherPosition = weatherSettings.widgetPosition,
+        weatherEnabled = weatherSettings.enabled
+    )
 
     val sampleTime = remember(clockSettings.clockStyle) {
         formatPatternSample(clockSettings.clockStyle.pattern)
@@ -501,22 +598,28 @@ private fun LiveTvLayoutPreview(
                         .background(Color(0xFF101318).copy(alpha = 0.92f))
                         .padding(vertical = 12.dp)
                 ) {
-                    Box(
-                        modifier = Modifier
-                            .size(9.dp)
-                            .background(Color.White, CircleShape)
-                    )
-                    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
                         Box(
                             modifier = Modifier
                                 .size(9.dp)
-                                .background(Color.White.copy(alpha = 0.28f), CircleShape)
+                                .background(Color.White, CircleShape)
                         )
-                        Box(
-                            modifier = Modifier
-                                .size(9.dp)
-                                .background(Color.White.copy(alpha = 0.28f), CircleShape)
-                        )
+                        repeat(3) {
+                            Box(
+                                modifier = Modifier
+                                    .size(9.dp)
+                                    .background(Color.White.copy(alpha = 0.28f), CircleShape)
+                            )
+                        }
+                    }
+                    Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                        repeat(2) {
+                            Box(
+                                modifier = Modifier
+                                    .size(9.dp)
+                                    .background(Color.White.copy(alpha = 0.28f), CircleShape)
+                            )
+                        }
                     }
                 }
             }
@@ -533,35 +636,41 @@ private fun LiveTvLayoutPreview(
                         ClockWidgetPosition.CENTER -> if (isFireTv) Alignment.TopCenter else Alignment.TopEnd
                         else -> Alignment.TopEnd
                     }
-                    if (isZen) {
-                        Row(
-                            horizontalArrangement = Arrangement.spacedBy(5.dp),
-                            verticalAlignment = Alignment.CenterVertically,
-                            modifier = Modifier
-                                .align(barAlign)
-                                .padding(top = 3.dp)
-                        ) {
-                            repeat(3) {
-                                Box(
-                                    modifier = Modifier
-                                        .width(14.dp)
-                                        .height(4.dp)
-                                        .background(TVColors.ZenWarmIvory.copy(alpha = 0.40f), CircleShape)
-                                )
-                            }
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .align(barAlign)
+                            .then(
+                                if (isZen) {
+                                    Modifier.padding(vertical = 2.dp)
+                                } else {
+                                    Modifier
+                                        .background(
+                                            if (isFireTv) Color(0xFF121722).copy(alpha = 0.90f) else Color.White.copy(alpha = 0.14f),
+                                            CircleShape
+                                        )
+                                        .border(0.75.dp, Color.White.copy(alpha = 0.25f), CircleShape)
+                                        .padding(horizontal = 5.dp, vertical = 3.dp)
+                                }
+                            )
+                    ) {
+                        repeat(6) { idx ->
+                            Box(
+                                modifier = Modifier
+                                    .size(if (idx == 0) 7.dp else 5.5.dp)
+                                    .background(
+                                        color = if (idx == 0) {
+                                            Color.White.copy(alpha = 0.90f)
+                                        } else if (isZen) {
+                                            TVColors.ZenWarmIvory.copy(alpha = 0.42f)
+                                        } else {
+                                            Color.White.copy(alpha = 0.36f)
+                                        },
+                                        shape = CircleShape
+                                    )
+                            )
                         }
-                    } else {
-                        Box(
-                            modifier = Modifier
-                                .align(barAlign)
-                                .width(if (isFireTv) 76.dp else 68.dp)
-                                .height(14.dp)
-                                .background(
-                                    if (isFireTv) Color(0xFF121722).copy(alpha = 0.90f) else Color.White.copy(alpha = 0.14f),
-                                    CircleShape
-                                )
-                                .border(0.75.dp, Color.White.copy(alpha = 0.25f), CircleShape)
-                        )
                     }
                 }
 
@@ -570,7 +679,7 @@ private fun LiveTvLayoutPreview(
                     settings.clockPosition == ClockWidgetPosition.CENTER &&
                         settings.menuRowPosition == MenuRowPosition.TOP_BELOW_BAR
 
-                if (!clockSettings.hideDateTime) {
+                if (!clockSettings.hideDateTime || weatherSlot == WeatherRenderSlot.INLINE_WITH_CLOCK) {
                     val clockAlign = when {
                         clockAtBottomForTopMenu -> Alignment.BottomCenter
                         settings.clockPosition == ClockWidgetPosition.TOP_LEFT -> Alignment.TopStart
@@ -578,20 +687,70 @@ private fun LiveTvLayoutPreview(
                         settings.clockPosition == ClockWidgetPosition.TOP_RIGHT -> Alignment.TopEnd
                         else -> Alignment.Center
                     }
+                    val clockHAlign = when (settings.clockPosition) {
+                        ClockWidgetPosition.TOP_LEFT -> Alignment.Start
+                        ClockWidgetPosition.TOP_RIGHT -> Alignment.End
+                        else -> Alignment.CenterHorizontally
+                    }
                     val clockBottomOffset = when {
                         clockAtBottomForTopMenu -> 8.dp
                         settings.clockPosition == ClockWidgetPosition.CENTER -> 36.dp
                         else -> 0.dp
                     }
-                    PreviewClockWidget(
-                        timeSample = sampleTime,
-                        dateSample = sampleDate,
-                        clockStyle = settings.clockWidgetStyle,
-                        dateStyle = settings.dateWidgetStyle,
-                        accentColor = settings.launcherTheme.homeAccentColor,
+                    Column(
+                        horizontalAlignment = clockHAlign,
+                        verticalArrangement = Arrangement.spacedBy(3.dp),
                         modifier = Modifier
                             .align(clockAlign)
                             .padding(bottom = clockBottomOffset)
+                    ) {
+                        if (!clockSettings.hideDateTime) {
+                            PreviewClockWidget(
+                                timeSample = sampleTime,
+                                dateSample = sampleDate,
+                                clockStyle = settings.clockWidgetStyle,
+                                dateStyle = settings.dateWidgetStyle,
+                                accentColor = settings.launcherTheme.homeAccentColor
+                            )
+                        }
+                        if (weatherSlot == WeatherRenderSlot.INLINE_WITH_CLOCK) {
+                            PreviewWeatherWidget(
+                                weatherSettings = weatherSettings,
+                                accentColor = settings.launcherTheme.homeAccentColor
+                            )
+                        }
+                    }
+                }
+
+                if (weatherSlot != WeatherRenderSlot.NONE && weatherSlot != WeatherRenderSlot.INLINE_WITH_CLOCK) {
+                    val wAlign = when (weatherSlot) {
+                        WeatherRenderSlot.HEADER_START,
+                        WeatherRenderSlot.HEADER_START_BELOW_BAR -> Alignment.TopStart
+                        WeatherRenderSlot.HEADER_CENTER,
+                        WeatherRenderSlot.HEADER_CENTER_BELOW_BAR -> Alignment.TopCenter
+                        WeatherRenderSlot.HEADER_END,
+                        WeatherRenderSlot.HEADER_END_BELOW_BAR -> Alignment.TopEnd
+                        WeatherRenderSlot.BODY_BOTTOM_END,
+                        WeatherRenderSlot.BODY_BOTTOM_END_ABOVE_DOCK -> Alignment.BottomEnd
+                        else -> Alignment.TopStart
+                    }
+                    val wTopOffset = when (weatherSlot) {
+                        WeatherRenderSlot.HEADER_START_BELOW_BAR,
+                        WeatherRenderSlot.HEADER_CENTER_BELOW_BAR,
+                        WeatherRenderSlot.HEADER_END_BELOW_BAR -> 18.dp
+                        else -> 0.dp
+                    }
+                    val wBottomOffset = if (weatherSlot == WeatherRenderSlot.BODY_BOTTOM_END_ABOVE_DOCK) {
+                        40.dp
+                    } else {
+                        0.dp
+                    }
+                    PreviewWeatherWidget(
+                        weatherSettings = weatherSettings,
+                        accentColor = settings.launcherTheme.homeAccentColor,
+                        modifier = Modifier
+                            .align(wAlign)
+                            .padding(top = wTopOffset, bottom = wBottomOffset)
                     )
                 }
 
@@ -617,6 +776,100 @@ private fun LiveTvLayoutPreview(
                     modifier = Modifier
                         .align(menuAlign)
                         .padding(top = menuTopOffset)
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun PreviewWeatherWidget(
+    weatherSettings: WeatherSettings,
+    accentColor: Color,
+    modifier: Modifier = Modifier,
+) {
+    val tempText = if (weatherSettings.useFahrenheit) "82°F" else "28°C"
+    val surfaceMod = when (weatherSettings.widgetStyle) {
+        WeatherWidgetStyle.MINIMAL_TEXT -> Modifier
+        WeatherWidgetStyle.GLASS_CARD -> Modifier
+            .background(Color.White.copy(alpha = 0.14f), RoundedCornerShape(6.dp))
+            .border(0.75.dp, Color.White.copy(alpha = 0.28f), RoundedCornerShape(6.dp))
+            .padding(horizontal = 6.dp, vertical = 3.dp)
+        WeatherWidgetStyle.DETAILED_BAR -> Modifier
+            .background(Color.White.copy(alpha = 0.14f), RoundedCornerShape(6.dp))
+            .border(0.75.dp, Color.White.copy(alpha = 0.25f), RoundedCornerShape(6.dp))
+            .padding(horizontal = 5.dp, vertical = 2.5.dp)
+        WeatherWidgetStyle.COMPACT_PILL,
+        WeatherWidgetStyle.TEMP_ONLY -> Modifier
+            .background(Color.White.copy(alpha = 0.14f), CircleShape)
+            .border(0.75.dp, Color.White.copy(alpha = 0.26f), CircleShape)
+            .padding(horizontal = 5.dp, vertical = 2.dp)
+    }
+
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        modifier = modifier.then(surfaceMod)
+    ) {
+        Icon(
+            imageVector = Icons.Default.WbSunny,
+            contentDescription = null,
+            tint = accentColor.copy(alpha = 0.95f),
+            modifier = Modifier.size(if (weatherSettings.widgetStyle == WeatherWidgetStyle.GLASS_CARD) 10.dp else 8.dp)
+        )
+        when (weatherSettings.widgetStyle) {
+            WeatherWidgetStyle.TEMP_ONLY -> {
+                Text(
+                    text = tempText,
+                    color = Color.White,
+                    fontSize = 7.5.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1
+                )
+            }
+            WeatherWidgetStyle.GLASS_CARD -> {
+                Text(
+                    text = tempText,
+                    color = Color.White,
+                    fontSize = 9.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1
+                )
+                Column {
+                    Text(
+                        text = "Clear",
+                        color = Color.White,
+                        fontSize = 6.5.sp,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1
+                    )
+                    Text(
+                        text = weatherSettings.cityName,
+                        color = Color.White.copy(alpha = 0.70f),
+                        fontSize = 5.5.sp,
+                        maxLines = 1
+                    )
+                }
+            }
+            WeatherWidgetStyle.DETAILED_BAR -> {
+                Text(
+                    text = "$tempText | Clear · ${weatherSettings.cityName}",
+                    color = Color.White.copy(alpha = 0.92f),
+                    fontSize = 6.5.sp,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
+                )
+            }
+            WeatherWidgetStyle.MINIMAL_TEXT,
+            WeatherWidgetStyle.COMPACT_PILL -> {
+                Text(
+                    text = "$tempText · Clear",
+                    color = Color.White.copy(alpha = 0.92f),
+                    fontSize = 7.sp,
+                    fontWeight = FontWeight.Medium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis
                 )
             }
         }
@@ -1023,7 +1276,7 @@ private fun WidgetOptionCardRow(
 
                 is OptionTrailing.Toggle -> {
                     TvSettingsToggleBadge(
-                        text = if (trailing.isOn) "ON" else "OFF",
+                        text = if (trailing.isOn) "On" else "Off",
                         isActive = trailing.isOn,
                         isOnLightSurface = isOnLightSurface
                     )

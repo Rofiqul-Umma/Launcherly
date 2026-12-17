@@ -7,11 +7,14 @@ import android.os.Build
 import android.provider.MediaStore
 import androidx.media3.common.util.Log
 import com.rofiq.launcherly.core.shared_prefs_helper.SharedPrefsHelper
-import com.rofiq.launcherly.features.background_settings.model.BackgroundSetting
-import com.rofiq.launcherly.features.background_settings.model.BackgroundType
-import com.rofiq.launcherly.features.background_settings.model.BackgroundSourceType
+import com.rofiq.launcherly.features.background_settings.model.AmbienceSettings
 import com.rofiq.launcherly.features.background_settings.model.BackgroundDefaults
+import com.rofiq.launcherly.features.background_settings.model.BackgroundSetting
+import com.rofiq.launcherly.features.background_settings.model.BackgroundSourceType
+import com.rofiq.launcherly.features.background_settings.model.BackgroundType
 import com.rofiq.launcherly.features.background_settings.model.MediaItemModel
+import com.rofiq.launcherly.features.background_settings.model.NightDimmingMode
+import com.rofiq.launcherly.features.background_settings.model.WallpaperRotationInterval
 import com.rofiq.launcherly.features.background_settings.utils.LocalFileUtils
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
@@ -27,6 +30,27 @@ class BackgroundSettingsService @Inject constructor(
         private const val KEY_BACKGROUND_SOURCE_TYPE = "background_source_type"
         private const val KEY_BACKGROUND_PATH = "background_path"
         private const val KEY_BACKGROUND_NAME = "background_name"
+        private const val KEY_ROTATION_INTERVAL = "ambience_rotation_interval"
+        private const val KEY_NIGHT_DIMMING_MODE = "ambience_night_dimming_mode"
+    }
+
+    fun getAmbienceSettings(): AmbienceSettings {
+        val rotation = runCatching {
+            WallpaperRotationInterval.valueOf(
+                sharedPrefsHelper.getString(KEY_ROTATION_INTERVAL, WallpaperRotationInterval.OFF.name)
+            )
+        }.getOrDefault(WallpaperRotationInterval.OFF)
+        val dimming = runCatching {
+            NightDimmingMode.valueOf(
+                sharedPrefsHelper.getString(KEY_NIGHT_DIMMING_MODE, NightDimmingMode.OFF.name)
+            )
+        }.getOrDefault(NightDimmingMode.OFF)
+        return AmbienceSettings(rotationInterval = rotation, nightDimmingMode = dimming)
+    }
+
+    fun saveAmbienceSettings(settings: AmbienceSettings) {
+        sharedPrefsHelper.saveString(KEY_ROTATION_INTERVAL, settings.rotationInterval.name)
+        sharedPrefsHelper.saveString(KEY_NIGHT_DIMMING_MODE, settings.nightDimmingMode.name)
     }
 
     suspend fun getCurrentBackground(): BackgroundSetting {

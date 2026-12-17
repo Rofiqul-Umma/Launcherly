@@ -106,4 +106,8 @@ class HomeWidgetSettingsViewModel @Inject constructor(
     fun resetDefaults() {
         service.resetDefaults()
     }
+
+    fun reloadFromPrefs() {
+        service.reloadFromPrefs()
+    }
 }
