@@ -47,8 +47,11 @@ fun resolveWeatherRenderSlot(
     menuRowPosition: MenuRowPosition,
     weatherPosition: WeatherWidgetPosition,
     weatherEnabled: Boolean,
+    combinedHeroStyle: CombinedHeroStyle = CombinedHeroStyle.SEPARATE,
 ): WeatherRenderSlot {
-    if (!weatherEnabled) return WeatherRenderSlot.NONE
+    if (!weatherEnabled || combinedHeroStyle != CombinedHeroStyle.SEPARATE) {
+        return WeatherRenderSlot.NONE
+    }
 
     val isTizen = launcherTheme == LauncherThemeStyle.TIZEN_OS
     val isFireTvCenteredBar = launcherTheme == LauncherThemeStyle.FIRE_TV &&

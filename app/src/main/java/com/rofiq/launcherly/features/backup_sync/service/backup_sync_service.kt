@@ -12,6 +12,7 @@ import com.rofiq.launcherly.features.backup_sync.model.LauncherBackupSnapshot
 import com.rofiq.launcherly.features.clock_settings.service.ClockSettingsService
 import com.rofiq.launcherly.features.favorite_apps.service.FavoriteAppsService
 import com.rofiq.launcherly.features.home_layout.service.HomeWidgetSettingsService
+import com.rofiq.launcherly.features.home_layout.model.sanitized
 import com.rofiq.launcherly.features.parental_controls.service.ParentalControlsService
 import com.rofiq.launcherly.features.tv_channels.service.TvChannelsService
 import com.rofiq.launcherly.features.weather.model.sanitized
@@ -33,7 +34,10 @@ fun deserializeBackupSnapshot(json: String): Result<LauncherBackupSnapshot> {
         val parsed = backupGson.fromJson(json, LauncherBackupSnapshot::class.java)
             ?: throw IllegalArgumentException("Invalid backup payload")
         require(parsed.version >= 1) { "Unsupported backup version ${parsed.version}" }
-        parsed.copy(weatherSettings = parsed.weatherSettings.sanitized())
+        parsed.copy(
+            widgetSettings = parsed.widgetSettings.sanitized(),
+            weatherSettings = parsed.weatherSettings.sanitized()
+        )
     }
 }
 

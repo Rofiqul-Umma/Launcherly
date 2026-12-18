@@ -1,7 +1,9 @@
 package com.rofiq.launcherly.features.weather.service
 
+import com.google.gson.Gson
 import com.google.gson.JsonParser
 import com.rofiq.launcherly.core.shared_prefs_helper.SharedPrefsHelper
+import com.rofiq.launcherly.features.weather.model.HourlyForecastSlot
 import com.rofiq.launcherly.features.weather.model.WeatherData
 import com.rofiq.launcherly.features.weather.model.WeatherIconKind
 import com.rofiq.launcherly.features.weather.model.WeatherSettings
@@ -13,6 +15,17 @@ import kotlinx.coroutines.withContext
 import java.net.HttpURLConnection
 import java.net.URL
 import kotlin.math.roundToInt
+
+private val weatherExtrasGson = Gson()
+
+private data class CachedWeatherExtras(
+    val apparentTempC: Double? = null,
+    val highTempC: Double? = null,
+    val lowTempC: Double? = null,
+    val windSpeedKmh: Double? = null,
+    val humidityPercent: Int? = null,
+    val hourlyForecast: List<HourlyForecastSlot> = emptyList(),
+)
 
 fun mapWmoWeatherCode(code: Int): Pair<String, WeatherIconKind> = when (code) {
     0 -> "Clear" to WeatherIconKind.CLEAR
@@ -32,6 +45,19 @@ fun formatTemperature(tempC: Double, useFahrenheit: Boolean): String {
     return "${value.roundToInt()}$unit"
 }
 
+fun formatShortTemperature(tempC: Double, useFahrenheit: Boolean): String {
+    val value = if (useFahrenheit) (tempC * 9.0 / 5.0) + 32.0 else tempC
+    return "${value.roundToInt()}°"
+}
+
+fun formatWindSpeed(kmh: Double, useFahrenheit: Boolean): String {
+    return if (useFahrenheit) {
+        "${(kmh * 0.621371).roundToInt()} mph"
+    } else {
+        "${kmh.roundToInt()} km/h"
+    }
+}
+
 fun parseOpenMeteoCurrentJson(
     json: String,
     cityName: String,
@@ -45,13 +71,73 @@ fun parseOpenMeteoCurrentJson(
         val tempC = tempEl.asDouble
         val code = codeEl.asInt
         val (label, iconKind) = mapWmoWeatherCode(code)
+
+        val apparentTempC = current.get("apparent_temperature")
+            ?.takeIf { !it.isJsonNull }?.asDouble
+        val humidityPercent = current.get("relative_humidity_2m")
+            ?.takeIf { !it.isJsonNull }?.asInt
+        val windSpeedKmh = current.get("wind_speed_10m")
+            ?.takeIf { !it.isJsonNull }?.asDouble
+
+        val daily = root.getAsJsonObject("daily")
+        val highTempC = daily?.getAsJsonArray("temperature_2m_max")
+            ?.takeIf { it.size() > 0 }?.get(0)?.takeIf { !it.isJsonNull }?.asDouble
+        val lowTempC = daily?.getAsJsonArray("temperature_2m_min")
+            ?.takeIf { it.size() > 0 }?.get(0)?.takeIf { !it.isJsonNull }?.asDouble
+
+        val currentTimeHourPrefix = current.get("time")
+            ?.takeIf { !it.isJsonNull }?.asString?.take(13)
+        val hourly = root.getAsJsonObject("hourly")
+        val hourlyForecast = buildList {
+            if (hourly != null) {
+                val times = hourly.getAsJsonArray("time")
+                val temps = hourly.getAsJsonArray("temperature_2m")
+                val codes = hourly.getAsJsonArray("weather_code")
+                if (times != null && temps != null && codes != null && times.size() > 0) {
+                    val baseIndex = if (currentTimeHourPrefix != null) {
+                        (0 until times.size()).firstOrNull { idx ->
+                            val entry = times[idx]?.takeIf { !it.isJsonNull }?.asString
+                            entry != null && entry.startsWith(currentTimeHourPrefix)
+                        } ?: 0
+                    } else {
+                        0
+                    }
+                    for (offset in listOf(3, 6, 9)) {
+                        val idx = baseIndex + offset
+                        if (idx in 0 until times.size() && idx < temps.size() && idx < codes.size()) {
+                            val rawTime = times[idx]?.takeIf { !it.isJsonNull }?.asString
+                            val slotTemp = temps[idx]?.takeIf { !it.isJsonNull }?.asDouble
+                            val slotCode = codes[idx]?.takeIf { !it.isJsonNull }?.asInt
+                            if (rawTime != null && slotTemp != null && slotCode != null) {
+                                val hhMm = rawTime.substringAfter('T', rawTime).take(5)
+                                val (_, slotIcon) = mapWmoWeatherCode(slotCode)
+                                add(
+                                    HourlyForecastSlot(
+                                        timeLabel = hhMm,
+                                        temperatureC = slotTemp,
+                                        iconKind = slotIcon
+                                    )
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
         WeatherData(
             temperatureC = tempC,
             weatherCode = code,
             conditionLabel = label,
             iconKind = iconKind,
             cityName = cityName,
-            fetchedAtMillis = nowMillis
+            fetchedAtMillis = nowMillis,
+            apparentTempC = apparentTempC,
+            highTempC = highTempC,
+            lowTempC = lowTempC,
+            windSpeedKmh = windSpeedKmh,
+            humidityPercent = humidityPercent,
+            hourlyForecast = hourlyForecast
         )
     }.getOrNull()
 }
@@ -102,13 +188,27 @@ class WeatherService(private val sharedPrefs: SharedPrefsHelper) {
         val code = sharedPrefs.getInt(KEY_CACHED_CODE, 0)
         val fetchedAt = sharedPrefs.getString(KEY_CACHED_FETCHED_AT, "0").toLongOrNull() ?: 0L
         val (label, iconKind) = mapWmoWeatherCode(code)
+        val extrasJson = sharedPrefs.getString(KEY_CACHED_EXTRAS_JSON, "")
+        val extras = if (extrasJson.isNotBlank()) {
+            runCatching {
+                weatherExtrasGson.fromJson(extrasJson, CachedWeatherExtras::class.java)
+            }.getOrNull()
+        } else {
+            null
+        }
         return WeatherData(
             temperatureC = tempC,
             weatherCode = code,
             conditionLabel = label,
             iconKind = iconKind,
             cityName = cachedCity,
-            fetchedAtMillis = fetchedAt
+            fetchedAtMillis = fetchedAt,
+            apparentTempC = extras?.apparentTempC,
+            highTempC = extras?.highTempC,
+            lowTempC = extras?.lowTempC,
+            windSpeedKmh = extras?.windSpeedKmh,
+            humidityPercent = extras?.humidityPercent,
+            hourlyForecast = extras?.hourlyForecast.orEmpty()
         )
     }
 
@@ -118,13 +218,21 @@ class WeatherService(private val sharedPrefs: SharedPrefsHelper) {
         nowMillis: Long = System.currentTimeMillis(),
     ): WeatherData? = withContext(Dispatchers.IO) {
         val cached = getCachedWeather(settings.cityName)
-        if (!forceRefresh && cached != null && (nowMillis - cached.fetchedAtMillis) < CACHE_TTL_MS) {
+        val cachedSchema = sharedPrefs.getInt(KEY_CACHED_SCHEMA, 0)
+        if (!forceRefresh &&
+            cached != null &&
+            cachedSchema >= CURRENT_CACHE_SCHEMA &&
+            (nowMillis - cached.fetchedAtMillis) < CACHE_TTL_MS
+        ) {
             return@withContext cached
         }
 
         val url = "https://api.open-meteo.com/v1/forecast" +
             "?latitude=${settings.latitude}&longitude=${settings.longitude}" +
-            "&current=temperature_2m,weather_code"
+            "&current=temperature_2m,apparent_temperature,relative_humidity_2m,wind_speed_10m,weather_code" +
+            "&daily=temperature_2m_max,temperature_2m_min" +
+            "&hourly=temperature_2m,weather_code" +
+            "&forecast_days=2&timezone=auto"
 
         val fresh = runCatching {
             val conn = (URL(url).openConnection() as HttpURLConnection).apply {
@@ -157,10 +265,21 @@ class WeatherService(private val sharedPrefs: SharedPrefsHelper) {
         sharedPrefs.saveString(KEY_CACHED_TEMP_C, data.temperatureC.toString())
         sharedPrefs.saveInt(KEY_CACHED_CODE, data.weatherCode)
         sharedPrefs.saveString(KEY_CACHED_FETCHED_AT, data.fetchedAtMillis.toString())
+        val extras = CachedWeatherExtras(
+            apparentTempC = data.apparentTempC,
+            highTempC = data.highTempC,
+            lowTempC = data.lowTempC,
+            windSpeedKmh = data.windSpeedKmh,
+            humidityPercent = data.humidityPercent,
+            hourlyForecast = data.hourlyForecast
+        )
+        sharedPrefs.saveString(KEY_CACHED_EXTRAS_JSON, weatherExtrasGson.toJson(extras))
+        sharedPrefs.saveInt(KEY_CACHED_SCHEMA, CURRENT_CACHE_SCHEMA)
     }
 
     companion object {
         private const val CACHE_TTL_MS = 30L * 60L * 1000L
+        private const val CURRENT_CACHE_SCHEMA = 2
         private const val KEY_WEATHER_ENABLED = "weather_enabled"
         private const val KEY_WEATHER_CITY = "weather_city"
         private const val KEY_WEATHER_LAT = "weather_lat"
@@ -172,5 +291,7 @@ class WeatherService(private val sharedPrefs: SharedPrefsHelper) {
         private const val KEY_CACHED_TEMP_C = "weather_cached_temp_c"
         private const val KEY_CACHED_CODE = "weather_cached_code"
         private const val KEY_CACHED_FETCHED_AT = "weather_cached_fetched_at"
+        private const val KEY_CACHED_EXTRAS_JSON = "weather_cached_extras_json"
+        private const val KEY_CACHED_SCHEMA = "weather_cached_schema"
     }
 }

@@ -76,17 +76,20 @@ import com.rofiq.launcherly.features.hardware_alerts.view.HardwareAlertBanner
 import com.rofiq.launcherly.features.hardware_alerts.view_model.HardwareAlertsViewModel
 import com.rofiq.launcherly.features.home.model.AppInfoModel
 import com.rofiq.launcherly.features.home.view.component.CommandBarStyle
+import com.rofiq.launcherly.features.home.view.component.CombinedHeroWidget
 import com.rofiq.launcherly.features.home.view.component.FireTvHomeOverlay
 import com.rofiq.launcherly.features.home.view.component.FireTvObsidian
 import com.rofiq.launcherly.features.home.view.component.HomeCommandBar
 import com.rofiq.launcherly.features.home.view.component.HomeHeroScaffold
 import com.rofiq.launcherly.features.home.view.component.ListApps
+import com.rofiq.launcherly.features.home.view.component.SplitFlipTilesClockWidget
 import com.rofiq.launcherly.features.home.view.component.TizenHomeOverlay
 import com.rofiq.launcherly.features.home.view.component.neutralGlassSurface
 import com.rofiq.launcherly.features.home.view_model.HomeEmptyFetchAppsState
 import com.rofiq.launcherly.features.home.view_model.HomeErrorFetchAppsState
 import com.rofiq.launcherly.features.home.view_model.HomeViewModel
 import com.rofiq.launcherly.features.home_layout.model.ClockWidgetStyle
+import com.rofiq.launcherly.features.home_layout.model.CombinedHeroStyle
 import com.rofiq.launcherly.features.home_layout.model.DateWidgetStyle
 import com.rofiq.launcherly.features.home_layout.model.FloatingCorner
 import com.rofiq.launcherly.features.home_layout.model.HomeWidgetSettings
@@ -469,7 +472,8 @@ fun HomePage(
                 clockVisible = clockVisible,
                 menuRowPosition = widgetSettings.menuRowPosition,
                 weatherPosition = weatherUiState.settings.widgetPosition,
-                weatherEnabled = hasLiveWeather
+                weatherEnabled = hasLiveWeather,
+                combinedHeroStyle = widgetSettings.combinedHeroStyle
             )
             val showWeatherInline = weatherSlot == WeatherRenderSlot.INLINE_WITH_CLOCK
             val independentWeatherWidget: (@Composable (Alignment.Horizontal) -> Unit)? =
@@ -1017,10 +1021,31 @@ private fun ClockAndDateSection(
                             fontFeatureSettings = "tnum",
                             shadow = ClockLegibilityShadow
                         )
+
+                        ClockWidgetStyle.INLINE_HORIZON, ClockWidgetStyle.SPLIT_FLIP_TILES -> TVTypography.HeaderLarge.copy(
+                            color = TVColors.OnSurface,
+                            fontSize = 44.sp,
+                            fontWeight = FontWeight.Medium,
+                            letterSpacing = (-0.5).sp,
+                            fontFeatureSettings = "tnum",
+                            shadow = ClockLegibilityShadow
+                        )
                     }
 
                     Box(modifier = Modifier.testTag("home_clock_widget")) {
-                        when (widgetSettings.clockWidgetStyle) {
+                        if (widgetSettings.combinedHeroStyle != CombinedHeroStyle.SEPARATE) {
+                            CombinedHeroWidget(
+                                style = widgetSettings.combinedHeroStyle,
+                                timeText = timeText,
+                                dateText = dateText,
+                                dateStyle = dateStyle,
+                                weatherData = weatherUiState.data,
+                                weatherSettings = weatherUiState.settings,
+                                launcherTheme = widgetSettings.launcherTheme,
+                                accentColor = accentColor,
+                                horizontalAlignment = horizontalAlignment
+                            )
+                        } else when (widgetSettings.clockWidgetStyle) {
                             ClockWidgetStyle.COMPACT_PILL -> {
                                 Row(
                                     verticalAlignment = Alignment.CenterVertically,
@@ -1081,6 +1106,30 @@ private fun ClockAndDateSection(
                                     dateText = dateText,
                                     timeTextStyle = timeTextStyle,
                                     dateStyle = dateStyle,
+                                    horizontalAlignment = horizontalAlignment
+                                )
+                            }
+
+                            ClockWidgetStyle.INLINE_HORIZON -> {
+                                ClockTimeAndDateContent(
+                                    timeText = timeText,
+                                    dateText = dateText,
+                                    timeTextStyle = timeTextStyle,
+                                    dateStyle = if (dateStyle == DateWidgetStyle.HIDDEN) {
+                                        DateWidgetStyle.HIDDEN
+                                    } else {
+                                        DateWidgetStyle.INLINE
+                                    },
+                                    horizontalAlignment = horizontalAlignment
+                                )
+                            }
+
+                            ClockWidgetStyle.SPLIT_FLIP_TILES -> {
+                                SplitFlipTilesClockWidget(
+                                    timeText = timeText,
+                                    dateText = dateText,
+                                    dateStyle = dateStyle,
+                                    accentColor = accentColor,
                                     horizontalAlignment = horizontalAlignment
                                 )
                             }

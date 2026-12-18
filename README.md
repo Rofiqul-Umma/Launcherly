@@ -1,6 +1,6 @@
 # Launcherly
 
-A modern, customizable Android TV & Google TV launcher built with Jetpack Compose, featuring four distinct TV design systems (**Glassmorphism**, **Tizen TV OS**, **Fire TV**, and **Zen Mode**), **Google Sans Flex** & **One UI Sans** variable typography, six customizable clock styles, a **customizable Weather Widget** (5 styles × 5 collision-safe positions powered by Open-Meteo), a **TV Input / Port Switcher**, a **5-column All Apps Drawer**, **Quick Search & Voice Assistant**, a **Quick Controls Dock**, **Now Playing** media controls, **Wallpaper Auto-Rotation & Night Dimming**, **USB / Gamepad Hardware Alerts**, **Android TV Home Screen Channels (`TvProvider` & Watch Next)**, **4-Digit PIN Parental & Kids Mode**, **JSON Backup & Restore**, and **Firebase Google Sign-In & Guest Mode**.
+A modern, customizable Android TV & Google TV launcher built with Jetpack Compose, featuring four distinct TV design systems (**Glassmorphism**, **Tizen TV OS**, **Fire TV**, and **Zen Mode**), **Google Sans Flex** & **One UI Sans** variable typography, **6 combined hero widget layouts**, **8 customizable clock styles**, a **customizable Weather Widget** (**6 styles** × **5 collision-safe positions** powered by Open-Meteo with daily High/Low, wind, humidity, and 3-hour forecasts), a **TV Input / Port Switcher**, a **5-column All Apps Drawer**, **Quick Search & Voice Assistant**, a **Quick Controls Dock**, **Now Playing** media controls, **Wallpaper Auto-Rotation & Night Dimming**, **USB / Gamepad Hardware Alerts**, **Android TV Home Screen Channels (`TvProvider` & Watch Next)**, **4-Digit PIN Parental & Kids Mode**, **JSON Backup & Restore**, and **Firebase Google Sign-In & Guest Mode**.
 
 ![Android TV API 28–36](https://img.shields.io/badge/Android%20TV-API%2028--36-3DDC84?logo=android&logoColor=white)
 ![Kotlin 2.2.10](https://img.shields.io/badge/Kotlin-2.2.10-7F52FF?logo=kotlin&logoColor=white)
@@ -66,22 +66,27 @@ All theme, clock, date, weather, and app-dock controls live in **Settings → Ho
 - **Bidirectional D-Pad `< Value >` Steppers**: Press **Left / Right** (or **OK**) on any stepper row to step backwards or forwards through options without overshooting:
   - **Design Theme**: `Glassmorphism`, `Tizen TV OS`, `Fire TV`, `Zen Mode`
   - **Show Clock & Date**: `On` / `Off` toggle (dims and disables dependent clock/date rows when off)
-  - **Clock Format**: `12-hour` (`hh:mm a`), `12-hour with seconds` (`hh:mm:ss a`), `24-hour` (`HH:mm`), `24-hour with seconds` (`HH:mm:ss`), `12-hour compact` (`h:mm a`)
+  - **Hero Widget Layout**: `Separate Widgets`, `Unified Glass Hub`, `Editorial Horizon`, `Stacked Bento Duo`, `Floating Capsule Ribbon`, `Zen Vertical Monolith`, `Forecast Panorama Card` *(when a combined hero layout is active, duplicate standalone weather widgets are automatically suppressed while Clock/Date Format, Position, Show Weather, City, and Temperature Unit remain customizable)*
+  - **Clock Format**: `12-hour` (`03:30 pm`), `12-hour with seconds` (`03:30:45 pm`), `24-hour` (`15:30`), `24-hour with seconds` (`15:30:45`), `12-hour compact` (`3:30 pm`)
   - **Date Format**: `Full` (`EEEE, MMM dd yyyy`), `Numeric` (`dd/MM/yyyy`)
-  - **Clock Style**: `Minimal`, `Glass Card`, `Bold Display`, `Compact Pill`, `Ambient Bar` *(vertical gradient hairline + tabular `tnum` numerals)*, `Zen Serene` *(airy extra-light `tnum` clock with soft-sage hairline)*
+  - **Clock Style**: `Minimal`, `Glass Card`, `Bold Display`, `Compact Pill`, `Ambient Bar` *(vertical gradient hairline + tabular `tnum` numerals)*, `Zen Serene` *(airy extra-light `tnum` clock with soft-sage hairline)*, `Inline Horizon` *(time & date aligned on one baseline)*, `Split Flip Tiles` *(dual frosted hour & minute tiles)*
   - **Date Style**: `Below Clock`, `Glass Chip`, `Inline`, `Hidden`
   - **Clock & Date Position**: `Top Left`, `Top Center`, `Top Right`, `Center Hero`
   - **App Row Style**: `Glass Tiles`, `Rounded Cards`, `Floating Dock`, `Minimal Icons`, `Tizen Squircle`, `Fire TV Tiles`, `Zen Matte`
   - **App Row Position**: `Bottom Start`, `Bottom Center`, `Center`, `Top`
-  - **Show Weather**: `On` / `Off` toggle backed by live Open-Meteo forecasts (no API key required, 30-minute SharedPreferences cache)
-  - **Weather Style**: `Compact Pill`, `Minimal`, `Glass Card`, `Temp Only`, `Detailed Bar`
+  - **Show Weather**: `On` / `Off` toggle backed by live Open-Meteo forecasts (no API key required, 30-minute SharedPreferences cache with daily High/Low, wind speed, humidity, and 3-hour forecast slots)
+  - **Weather Style**: `Compact Pill`, `Minimal`, `Glass Card`, `Temp Only`, `Detailed Bar` *(condition, city, daily High/Low & wind speed)*, `3-Hour Forecast` *(current weather + next 3 forecast slots)*
   - **Weather Position**: `With Clock`, `Top Left`, `Top Center`, `Top Right`, `Bottom Right` *(automatically stacks cleanly below the command bar or lifts above the app dock to prevent collisions)*
   - **Weather City**: 10 global city presets (`Jakarta`, `Singapore`, `Tokyo`, `Seoul`, `London`, `New York`, `Los Angeles`, `Sydney`, `Dubai`, `Berlin`)
   - **Temperature Unit**: `°C` / `°F`
 - **Confirmed Reset Layout**: Prompts with a **Cancel**-defaulted TV confirmation dialog before restoring default Glassmorphism, Weather, and Home positions.
 - **Real-Time System Sync**: `TimeChangeReceiver` updates clock and date on `ACTION_TIME_TICK`, `ACTION_DATE_CHANGED`, `ACTION_TIME_CHANGED`, and `ACTION_TIMEZONE_CHANGED`.
 
-![Home Widgets & Layout Settings with Weather Customization](docs/screenshots/widget-layout-settings.png)
+![Home Widgets & Layout Settings with Hero Layouts & Weather Customization](docs/screenshots/widget-layout-settings.png)
+
+| Forecast Panorama Card Hero | Split Flip Tiles & 3-Hour Forecast |
+| :---: | :---: |
+| ![Forecast Panorama Card Hero](docs/screenshots/hero-forecast-panorama.png) | ![Split Flip Tiles & 3-Hour Forecast](docs/screenshots/widgets-flip-tiles-forecast.png) |
 
 ---
 

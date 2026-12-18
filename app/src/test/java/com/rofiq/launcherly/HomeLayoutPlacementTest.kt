@@ -1,6 +1,9 @@
 package com.rofiq.launcherly
 
+import com.rofiq.launcherly.features.fetch_date_time.service.normalizeTimeCase
+import com.rofiq.launcherly.features.home.view.component.splitTimeForFlipTiles
 import com.rofiq.launcherly.features.home_layout.model.ClockWidgetPosition
+import com.rofiq.launcherly.features.home_layout.model.CombinedHeroStyle
 import com.rofiq.launcherly.features.home_layout.model.FloatingCorner
 import com.rofiq.launcherly.features.home_layout.model.LauncherThemeStyle
 import com.rofiq.launcherly.features.home_layout.model.MenuRowPosition
@@ -196,5 +199,28 @@ class HomeLayoutPlacementTest {
         assertEquals(48, resolveBottomOverlayStartPaddingDp(LauncherThemeStyle.GLASSMORPHISM))
         assertEquals(48, resolveBottomOverlayStartPaddingDp(LauncherThemeStyle.FIRE_TV))
         assertEquals(48, resolveBottomOverlayStartPaddingDp(LauncherThemeStyle.ZEN_MODE))
+    }
+
+    @Test
+    fun `combined hero mode suppresses duplicate standalone weather slot`() {
+        assertEquals(
+            WeatherRenderSlot.NONE,
+            resolveWeatherRenderSlot(
+                launcherTheme = LauncherThemeStyle.GLASSMORPHISM,
+                clockPosition = ClockWidgetPosition.TOP_LEFT,
+                clockVisible = true,
+                menuRowPosition = MenuRowPosition.BOTTOM_LEFT,
+                weatherPosition = WeatherWidgetPosition.TOP_RIGHT,
+                weatherEnabled = true,
+                combinedHeroStyle = CombinedHeroStyle.UNIFIED_GLASS_HUB
+            )
+        )
+    }
+
+    @Test
+    fun `splitTimeForFlipTiles and normalizeTimeCase format clean lowercase meridiem`() {
+        assertEquals("10:42 pm", normalizeTimeCase("10:42 PM"))
+        assertEquals(Triple("10", "42", "pm"), splitTimeForFlipTiles("10:42 PM"))
+        assertEquals(Triple("22", "05", ""), splitTimeForFlipTiles("22:05"))
     }
 }

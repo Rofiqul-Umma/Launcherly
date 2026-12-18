@@ -63,6 +63,14 @@ class HomeWidgetSettingsViewModel @Inject constructor(
         }
     }
 
+    fun cycleCombinedHeroStyle() {
+        service.setCombinedHeroStyle(settings.value.combinedHeroStyle.next())
+    }
+
+    fun previousCombinedHeroStyle() {
+        service.setCombinedHeroStyle(settings.value.combinedHeroStyle.prev())
+    }
+
     fun cycleClockWidgetStyle() {
         service.setClockWidgetStyle(settings.value.clockWidgetStyle.next())
     }

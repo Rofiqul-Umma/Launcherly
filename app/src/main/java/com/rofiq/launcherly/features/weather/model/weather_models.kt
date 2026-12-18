@@ -18,7 +18,8 @@ enum class WeatherWidgetStyle(val label: String, val subtitle: String) {
     MINIMAL_TEXT("Minimal", "Clean floating text & icon"),
     GLASS_CARD("Glass Card", "Two-line frosted weather card"),
     TEMP_ONLY("Temp Only", "Icon & temperature only"),
-    DETAILED_BAR("Detailed Bar", "Icon, temperature, condition & city");
+    DETAILED_BAR("Detailed Bar", "Condition, city, daily High/Low & wind"),
+    HOURLY_FORECAST("3-Hour Forecast", "Current weather + next 3 forecast slots");
 
     fun next(): WeatherWidgetStyle = entries[(ordinal + 1) % entries.size]
     fun prev(): WeatherWidgetStyle = entries[(ordinal - 1 + entries.size) % entries.size]
@@ -65,6 +66,13 @@ fun WeatherSettings.sanitized(): WeatherSettings {
 }
 
 @Immutable
+data class HourlyForecastSlot(
+    val timeLabel: String,
+    val temperatureC: Double,
+    val iconKind: WeatherIconKind,
+)
+
+@Immutable
 data class WeatherData(
     val temperatureC: Double,
     val weatherCode: Int,
@@ -72,6 +80,12 @@ data class WeatherData(
     val iconKind: WeatherIconKind,
     val cityName: String,
     val fetchedAtMillis: Long,
+    val apparentTempC: Double? = null,
+    val highTempC: Double? = null,
+    val lowTempC: Double? = null,
+    val windSpeedKmh: Double? = null,
+    val humidityPercent: Int? = null,
+    val hourlyForecast: List<HourlyForecastSlot> = emptyList(),
 )
 
 @Immutable

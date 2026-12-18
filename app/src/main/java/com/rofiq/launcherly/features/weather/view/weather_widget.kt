@@ -47,7 +47,9 @@ import com.rofiq.launcherly.features.weather.model.WeatherData
 import com.rofiq.launcherly.features.weather.model.WeatherIconKind
 import com.rofiq.launcherly.features.weather.model.WeatherSettings
 import com.rofiq.launcherly.features.weather.model.WeatherWidgetStyle
+import com.rofiq.launcherly.features.weather.service.formatShortTemperature
 import com.rofiq.launcherly.features.weather.service.formatTemperature
+import com.rofiq.launcherly.features.weather.service.formatWindSpeed
 
 private val WeatherTextShadow = Shadow(
     color = Color.Black.copy(alpha = 0.65f),
@@ -65,7 +67,7 @@ fun WeatherIconKind.toVector(): ImageVector = when (this) {
     WeatherIconKind.STORM -> Icons.Default.Thunderstorm
 }
 
-private fun Modifier.weatherThemeSurface(
+internal fun Modifier.weatherThemeSurface(
     launcherTheme: LauncherThemeStyle,
     shape: Shape,
 ): Modifier = when (launcherTheme) {
@@ -117,7 +119,7 @@ fun HomeWeatherWidget(
 
     val containerMod = modifier
         .testTag("home_weather_badge")
-        .widthIn(max = 300.dp)
+        .widthIn(max = 360.dp)
 
     when (settings.widgetStyle) {
         WeatherWidgetStyle.COMPACT_PILL -> {
@@ -206,7 +208,7 @@ fun HomeWeatherWidget(
                     ),
                     maxLines = 1
                 )
-                Column(horizontalAlignment = horizontalAlignment) {
+                Column(horizontalAlignment = Alignment.Start) {
                     Text(
                         text = weatherData.conditionLabel,
                         style = TVTypography.BodySmall.copy(
@@ -262,26 +264,26 @@ fun HomeWeatherWidget(
                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                 modifier = containerMod
                     .weatherThemeSurface(launcherTheme, RoundedCornerShape(14.dp))
-                    .padding(horizontal = 12.dp, vertical = 7.dp)
+                    .padding(horizontal = 14.dp, vertical = 8.dp)
             ) {
                 Box(
                     contentAlignment = Alignment.Center,
                     modifier = Modifier
-                        .size(26.dp)
+                        .size(28.dp)
                         .background(iconTint.copy(alpha = 0.16f), CircleShape)
                 ) {
                     Icon(
                         imageVector = icon,
                         contentDescription = weatherData.conditionLabel,
                         tint = iconTint,
-                        modifier = Modifier.size(15.dp)
+                        modifier = Modifier.size(16.dp)
                     )
                 }
                 Text(
                     text = temperatureText,
                     style = TVTypography.BodyLarge.copy(
                         color = primaryColor,
-                        fontSize = 15.sp,
+                        fontSize = 16.sp,
                         fontWeight = FontWeight.SemiBold
                     ),
                     maxLines = 1
@@ -289,19 +291,132 @@ fun HomeWeatherWidget(
                 Box(
                     modifier = Modifier
                         .width(1.dp)
-                        .height(18.dp)
+                        .height(22.dp)
                         .background(Color.White.copy(alpha = 0.18f))
                 )
-                Text(
-                    text = "${weatherData.conditionLabel} · ${weatherData.cityName}",
-                    style = TVTypography.BodySmall.copy(
-                        color = secondaryColor,
-                        fontSize = 12.5.sp,
-                        fontWeight = FontWeight.Medium
-                    ),
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
+                Column(horizontalAlignment = Alignment.Start) {
+                    Text(
+                        text = "${weatherData.conditionLabel} · ${weatherData.cityName}",
+                        style = TVTypography.BodySmall.copy(
+                            color = primaryColor.copy(alpha = 0.92f),
+                            fontSize = 12.5.sp,
+                            fontWeight = FontWeight.Medium
+                        ),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                    val hi = weatherData.highTempC
+                    val lo = weatherData.lowTempC
+                    if (hi != null && lo != null) {
+                        val hiText = formatShortTemperature(hi, settings.useFahrenheit)
+                        val loText = formatShortTemperature(lo, settings.useFahrenheit)
+                        val windPart = weatherData.windSpeedKmh?.let {
+                            " · Wind ${formatWindSpeed(it, settings.useFahrenheit)}"
+                        }.orEmpty()
+                        Text(
+                            text = "H $hiText · L $loText$windPart",
+                            style = TVTypography.BodySmall.copy(
+                                color = iconTint.copy(alpha = 0.92f),
+                                fontSize = 11.5.sp,
+                                fontWeight = FontWeight.Medium
+                            ),
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
+                        )
+                    }
+                }
+            }
+        }
+
+        WeatherWidgetStyle.HOURLY_FORECAST -> {
+            Column(
+                horizontalAlignment = Alignment.Start,
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = modifier
+                    .testTag("home_weather_badge")
+                    .widthIn(min = 228.dp, max = 320.dp)
+                    .weatherThemeSurface(launcherTheme, RoundedCornerShape(18.dp))
+                    .padding(horizontal = 16.dp, vertical = 11.dp)
+            ) {
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)
+                ) {
+                    Icon(
+                        imageVector = icon,
+                        contentDescription = weatherData.conditionLabel,
+                        tint = iconTint,
+                        modifier = Modifier.size(22.dp)
+                    )
+                    Text(
+                        text = temperatureText,
+                        style = TVTypography.HeaderLarge.copy(
+                            color = primaryColor,
+                            fontSize = 20.sp,
+                            fontWeight = FontWeight.SemiBold
+                        ),
+                        maxLines = 1
+                    )
+                    Text(
+                        text = "${weatherData.conditionLabel} · ${weatherData.cityName}",
+                        style = TVTypography.BodySmall.copy(
+                            color = secondaryColor,
+                            fontSize = 12.sp,
+                            fontWeight = FontWeight.Medium
+                        ),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis
+                    )
+                }
+
+                if (weatherData.hourlyForecast.isNotEmpty()) {
+                    Box(
+                        modifier = Modifier
+                            .width(216.dp)
+                            .height(1.dp)
+                            .background(Color.White.copy(alpha = 0.14f))
+                    )
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(20.dp),
+                        verticalAlignment = Alignment.CenterVertically
+                    ) {
+                        weatherData.hourlyForecast.take(3).forEach { slot ->
+                            Column(
+                                horizontalAlignment = Alignment.CenterHorizontally,
+                                verticalArrangement = Arrangement.spacedBy(2.dp)
+                            ) {
+                                Text(
+                                    text = slot.timeLabel,
+                                    style = TVTypography.BodySmall.copy(
+                                        color = secondaryColor,
+                                        fontSize = 11.sp
+                                    ),
+                                    maxLines = 1
+                                )
+                                Row(
+                                    verticalAlignment = Alignment.CenterVertically,
+                                    horizontalArrangement = Arrangement.spacedBy(4.dp)
+                                ) {
+                                    Icon(
+                                        imageVector = slot.iconKind.toVector(),
+                                        contentDescription = null,
+                                        tint = iconTint,
+                                        modifier = Modifier.size(13.dp)
+                                    )
+                                    Text(
+                                        text = formatShortTemperature(slot.temperatureC, settings.useFahrenheit),
+                                        style = TVTypography.BodySmall.copy(
+                                            color = primaryColor,
+                                            fontSize = 13.sp,
+                                            fontWeight = FontWeight.SemiBold
+                                        ),
+                                        maxLines = 1
+                                    )
+                                }
+                            }
+                        }
+                    }
+                }
             }
         }
     }

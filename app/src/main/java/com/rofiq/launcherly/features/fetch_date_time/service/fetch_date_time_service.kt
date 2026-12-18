@@ -5,6 +5,11 @@ import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
 
+private val MERIDIEM_REGEX = Regex("\\b(AM|PM)\\b")
+
+fun normalizeTimeCase(raw: String): String =
+    MERIDIEM_REGEX.replace(raw) { it.value.lowercase(Locale.getDefault()) }
+
 class FetchDateTimeService(
     private val clockSettingsService: ClockSettingsService
 ) {
@@ -13,7 +18,7 @@ class FetchDateTimeService(
         val calendar = Calendar.getInstance()
         val pattern = clockSettingsService.settings.value.clockStyle.pattern
         val timeFormat = SimpleDateFormat(pattern, Locale.getDefault())
-        return timeFormat.format(calendar.time)
+        return normalizeTimeCase(timeFormat.format(calendar.time))
     }
 
     fun getCurrentDate(): String {

@@ -3,11 +3,13 @@ package com.rofiq.launcherly.features.home_layout.service
 import com.rofiq.launcherly.core.shared_prefs_helper.SharedPrefsHelper
 import com.rofiq.launcherly.features.home_layout.model.ClockWidgetPosition
 import com.rofiq.launcherly.features.home_layout.model.ClockWidgetStyle
+import com.rofiq.launcherly.features.home_layout.model.CombinedHeroStyle
 import com.rofiq.launcherly.features.home_layout.model.DateWidgetStyle
 import com.rofiq.launcherly.features.home_layout.model.HomeWidgetSettings
 import com.rofiq.launcherly.features.home_layout.model.LauncherThemeStyle
 import com.rofiq.launcherly.features.home_layout.model.MenuRowPosition
 import com.rofiq.launcherly.features.home_layout.model.MenuRowStyle
+import com.rofiq.launcherly.features.home_layout.model.sanitized
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -20,6 +22,11 @@ class HomeWidgetSettingsService(private val sharedPrefs: SharedPrefsHelper) {
     fun setLauncherTheme(theme: LauncherThemeStyle) {
         sharedPrefs.saveString(KEY_LAUNCHER_THEME, theme.name)
         _settings.value = _settings.value.copy(launcherTheme = theme)
+    }
+
+    fun setCombinedHeroStyle(style: CombinedHeroStyle) {
+        sharedPrefs.saveString(KEY_COMBINED_HERO_STYLE, style.name)
+        _settings.value = _settings.value.copy(combinedHeroStyle = style)
     }
 
     fun setClockWidgetStyle(style: ClockWidgetStyle) {
@@ -53,13 +60,15 @@ class HomeWidgetSettingsService(private val sharedPrefs: SharedPrefsHelper) {
     }
 
     fun saveAll(settings: HomeWidgetSettings) {
-        sharedPrefs.saveString(KEY_LAUNCHER_THEME, settings.launcherTheme.name)
-        sharedPrefs.saveString(KEY_CLOCK_WIDGET_STYLE, settings.clockWidgetStyle.name)
-        sharedPrefs.saveString(KEY_DATE_WIDGET_STYLE, settings.dateWidgetStyle.name)
-        sharedPrefs.saveString(KEY_CLOCK_WIDGET_POSITION, settings.clockPosition.name)
-        sharedPrefs.saveString(KEY_MENU_ROW_STYLE, settings.menuRowStyle.name)
-        sharedPrefs.saveString(KEY_MENU_ROW_POSITION, settings.menuRowPosition.name)
-        _settings.value = settings
+        val safe = settings.sanitized()
+        sharedPrefs.saveString(KEY_LAUNCHER_THEME, safe.launcherTheme.name)
+        sharedPrefs.saveString(KEY_COMBINED_HERO_STYLE, safe.combinedHeroStyle.name)
+        sharedPrefs.saveString(KEY_CLOCK_WIDGET_STYLE, safe.clockWidgetStyle.name)
+        sharedPrefs.saveString(KEY_DATE_WIDGET_STYLE, safe.dateWidgetStyle.name)
+        sharedPrefs.saveString(KEY_CLOCK_WIDGET_POSITION, safe.clockPosition.name)
+        sharedPrefs.saveString(KEY_MENU_ROW_STYLE, safe.menuRowStyle.name)
+        sharedPrefs.saveString(KEY_MENU_ROW_POSITION, safe.menuRowPosition.name)
+        _settings.value = safe
     }
 
     fun reloadFromPrefs() {
@@ -70,6 +79,7 @@ class HomeWidgetSettingsService(private val sharedPrefs: SharedPrefsHelper) {
         val defaults = HomeWidgetSettings()
         return HomeWidgetSettings(
             launcherTheme = readEnum(KEY_LAUNCHER_THEME, defaults.launcherTheme),
+            combinedHeroStyle = readEnum(KEY_COMBINED_HERO_STYLE, defaults.combinedHeroStyle),
             clockWidgetStyle = readEnum(KEY_CLOCK_WIDGET_STYLE, defaults.clockWidgetStyle),
             dateWidgetStyle = readEnum(KEY_DATE_WIDGET_STYLE, defaults.dateWidgetStyle),
             clockPosition = readEnum(KEY_CLOCK_WIDGET_POSITION, defaults.clockPosition),
@@ -85,6 +95,7 @@ class HomeWidgetSettingsService(private val sharedPrefs: SharedPrefsHelper) {
 
     private companion object {
         const val KEY_LAUNCHER_THEME = "widget_launcher_theme"
+        const val KEY_COMBINED_HERO_STYLE = "widget_combined_hero_style"
         const val KEY_CLOCK_WIDGET_STYLE = "widget_clock_style"
         const val KEY_DATE_WIDGET_STYLE = "widget_date_style"
         const val KEY_CLOCK_WIDGET_POSITION = "widget_clock_position"

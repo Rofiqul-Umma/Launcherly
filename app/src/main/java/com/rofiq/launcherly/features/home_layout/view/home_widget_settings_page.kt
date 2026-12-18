@@ -30,6 +30,7 @@ import androidx.compose.material.icons.automirrored.filled.EventNote
 import androidx.compose.material.icons.filled.Apps
 import androidx.compose.material.icons.filled.AutoAwesome
 import androidx.compose.material.icons.filled.CalendarMonth
+import androidx.compose.material.icons.filled.Dashboard
 import androidx.compose.material.icons.filled.GridView
 import androidx.compose.material.icons.filled.LocationOn
 import androidx.compose.material.icons.filled.OpenWith
@@ -90,10 +91,13 @@ import com.rofiq.launcherly.features.clock_settings.model.ClockSettings
 import com.rofiq.launcherly.features.clock_settings.model.ClockStyle
 import com.rofiq.launcherly.features.clock_settings.model.DateStyle
 import com.rofiq.launcherly.features.clock_settings.view_model.ClockSettingsViewModel
+import com.rofiq.launcherly.features.fetch_date_time.service.normalizeTimeCase
 import com.rofiq.launcherly.features.home.view.component.TizenSquircleShape
+import com.rofiq.launcherly.features.home.view.component.splitTimeForFlipTiles
 import com.rofiq.launcherly.features.home.view.homeAccentColor
 import com.rofiq.launcherly.features.home_layout.model.ClockWidgetPosition
 import com.rofiq.launcherly.features.home_layout.model.ClockWidgetStyle
+import com.rofiq.launcherly.features.home_layout.model.CombinedHeroStyle
 import com.rofiq.launcherly.features.home_layout.model.DateWidgetStyle
 import com.rofiq.launcherly.features.home_layout.model.HomeWidgetSettings
 import com.rofiq.launcherly.features.home_layout.model.LauncherThemeStyle
@@ -144,6 +148,8 @@ fun HomeWidgetSettingsPage(
         onCycleLauncherTheme = { homeWidgetSettingsVM.cycleLauncherTheme() },
         onPreviousLauncherTheme = { homeWidgetSettingsVM.previousLauncherTheme() },
         onToggleShowClockAndDate = { clockSettingsVM.toggleHideDateTime() },
+        onCycleCombinedHeroStyle = { homeWidgetSettingsVM.cycleCombinedHeroStyle() },
+        onPreviousCombinedHeroStyle = { homeWidgetSettingsVM.previousCombinedHeroStyle() },
         onCycleClockFormat = { clockSettingsVM.cycleClockStyle() },
         onPreviousClockFormat = { clockSettingsVM.previousClockStyle() },
         onCycleDateFormat = { clockSettingsVM.cycleDateStyle() },
@@ -187,6 +193,8 @@ fun HomeWidgetSettingsContent(
     onPreviousLauncherTheme: () -> Unit = onCycleLauncherTheme,
     clockSettings: ClockSettings = ClockSettings(ClockStyle.TWELVE_HOUR, DateStyle.FULL, false),
     onToggleShowClockAndDate: () -> Unit = {},
+    onCycleCombinedHeroStyle: () -> Unit = {},
+    onPreviousCombinedHeroStyle: () -> Unit = onCycleCombinedHeroStyle,
     onCycleClockFormat: () -> Unit = {},
     onPreviousClockFormat: () -> Unit = onCycleClockFormat,
     onCycleDateFormat: () -> Unit = {},
@@ -210,6 +218,7 @@ fun HomeWidgetSettingsContent(
     val isFireTv = settings.launcherTheme == LauncherThemeStyle.FIRE_TV
     val isZen = settings.launcherTheme == LauncherThemeStyle.ZEN_MODE
     val clockVisible = !clockSettings.hideDateTime
+    val isSeparateWidgets = settings.combinedHeroStyle == CombinedHeroStyle.SEPARATE
     var showResetConfirm by remember { mutableStateOf(false) }
     var toastMessage by remember { mutableStateOf<String?>(null) }
 
@@ -235,6 +244,19 @@ fun HomeWidgetSettingsContent(
             icon = if (clockVisible) Icons.Default.Visibility else Icons.Default.VisibilityOff,
             trailing = OptionTrailing.Toggle(clockVisible),
             onNext = onToggleShowClockAndDate
+        ),
+        WidgetOptionRow(
+            title = "Hero Widget Layout",
+            description = if (clockVisible) {
+                "${settings.combinedHeroStyle.label} · ${settings.combinedHeroStyle.subtitle}"
+            } else {
+                "Turn on Show Clock & Date to edit"
+            },
+            icon = Icons.Default.Dashboard,
+            trailing = OptionTrailing.Stepper(settings.combinedHeroStyle.label),
+            enabled = clockVisible,
+            onNext = onCycleCombinedHeroStyle,
+            onPrevious = onPreviousCombinedHeroStyle
         ),
         WidgetOptionRow(
             title = "Clock Format",
@@ -264,27 +286,27 @@ fun HomeWidgetSettingsContent(
         ),
         WidgetOptionRow(
             title = "Clock Style",
-            description = if (clockVisible) {
-                "${settings.clockWidgetStyle.label} · ${settings.clockWidgetStyle.subtitle}"
-            } else {
-                "Turn on Show Clock & Date to edit"
+            description = when {
+                !clockVisible -> "Turn on Show Clock & Date to edit"
+                !isSeparateWidgets -> "Managed by ${settings.combinedHeroStyle.label}"
+                else -> "${settings.clockWidgetStyle.label} · ${settings.clockWidgetStyle.subtitle}"
             },
             icon = Icons.Default.Schedule,
             trailing = OptionTrailing.Stepper(settings.clockWidgetStyle.label),
-            enabled = clockVisible,
+            enabled = clockVisible && isSeparateWidgets,
             onNext = onCycleClockStyle,
             onPrevious = onPreviousClockStyle
         ),
         WidgetOptionRow(
             title = "Date Style",
-            description = if (clockVisible) {
-                "${settings.dateWidgetStyle.label} · ${settings.dateWidgetStyle.subtitle}"
-            } else {
-                "Turn on Show Clock & Date to edit"
+            description = when {
+                !clockVisible -> "Turn on Show Clock & Date to edit"
+                !isSeparateWidgets -> "Managed by ${settings.combinedHeroStyle.label}"
+                else -> "${settings.dateWidgetStyle.label} · ${settings.dateWidgetStyle.subtitle}"
             },
             icon = Icons.Default.CalendarMonth,
             trailing = OptionTrailing.Stepper(settings.dateWidgetStyle.label),
-            enabled = clockVisible,
+            enabled = clockVisible && isSeparateWidgets,
             onNext = onCycleDateStyle,
             onPrevious = onPreviousDateStyle
         ),
@@ -326,27 +348,27 @@ fun HomeWidgetSettingsContent(
         ),
         WidgetOptionRow(
             title = "Weather Style",
-            description = if (weatherSettings.enabled) {
-                "${weatherSettings.widgetStyle.label} · ${weatherSettings.widgetStyle.subtitle}"
-            } else {
-                "Turn on Show Weather to edit"
+            description = when {
+                !weatherSettings.enabled -> "Turn on Show Weather to edit"
+                !isSeparateWidgets -> "Embedded inside ${settings.combinedHeroStyle.label}"
+                else -> "${weatherSettings.widgetStyle.label} · ${weatherSettings.widgetStyle.subtitle}"
             },
             icon = Icons.Default.AutoAwesome,
             trailing = OptionTrailing.Stepper(weatherSettings.widgetStyle.label),
-            enabled = weatherSettings.enabled,
+            enabled = weatherSettings.enabled && isSeparateWidgets,
             onNext = onCycleWeatherStyle,
             onPrevious = onPreviousWeatherStyle
         ),
         WidgetOptionRow(
             title = "Weather Position",
-            description = if (weatherSettings.enabled) {
-                weatherSettings.widgetPosition.label
-            } else {
-                "Turn on Show Weather to edit"
+            description = when {
+                !weatherSettings.enabled -> "Turn on Show Weather to edit"
+                !isSeparateWidgets -> "Embedded inside ${settings.combinedHeroStyle.label}"
+                else -> weatherSettings.widgetPosition.label
             },
             icon = Icons.Default.OpenWith,
             trailing = OptionTrailing.Stepper(weatherSettings.widgetPosition.label),
-            enabled = weatherSettings.enabled,
+            enabled = weatherSettings.enabled && isSeparateWidgets,
             onNext = onCycleWeatherPosition,
             onPrevious = onPreviousWeatherPosition
         ),
@@ -544,7 +566,8 @@ private fun LiveTvLayoutPreview(
         clockVisible = !clockSettings.hideDateTime,
         menuRowPosition = settings.menuRowPosition,
         weatherPosition = weatherSettings.widgetPosition,
-        weatherEnabled = weatherSettings.enabled
+        weatherEnabled = weatherSettings.enabled,
+        combinedHeroStyle = settings.combinedHeroStyle
     )
 
     val sampleTime = remember(clockSettings.clockStyle) {
@@ -705,13 +728,25 @@ private fun LiveTvLayoutPreview(
                             .padding(bottom = clockBottomOffset)
                     ) {
                         if (!clockSettings.hideDateTime) {
-                            PreviewClockWidget(
-                                timeSample = sampleTime,
-                                dateSample = sampleDate,
-                                clockStyle = settings.clockWidgetStyle,
-                                dateStyle = settings.dateWidgetStyle,
-                                accentColor = settings.launcherTheme.homeAccentColor
-                            )
+                            if (settings.combinedHeroStyle != CombinedHeroStyle.SEPARATE) {
+                                PreviewCombinedHeroWidget(
+                                    style = settings.combinedHeroStyle,
+                                    timeSample = sampleTime,
+                                    dateSample = sampleDate,
+                                    dateStyle = settings.dateWidgetStyle,
+                                    weatherSettings = weatherSettings,
+                                    accentColor = settings.launcherTheme.homeAccentColor,
+                                    horizontalAlignment = clockHAlign
+                                )
+                            } else {
+                                PreviewClockWidget(
+                                    timeSample = sampleTime,
+                                    dateSample = sampleDate,
+                                    clockStyle = settings.clockWidgetStyle,
+                                    dateStyle = settings.dateWidgetStyle,
+                                    accentColor = settings.launcherTheme.homeAccentColor
+                                )
+                            }
                         }
                         if (weatherSlot == WeatherRenderSlot.INLINE_WITH_CLOCK) {
                             PreviewWeatherWidget(
@@ -783,6 +818,172 @@ private fun LiveTvLayoutPreview(
 }
 
 @Composable
+private fun PreviewCombinedHeroWidget(
+    style: CombinedHeroStyle,
+    timeSample: String,
+    dateSample: String,
+    dateStyle: DateWidgetStyle,
+    weatherSettings: WeatherSettings,
+    accentColor: Color,
+    horizontalAlignment: Alignment.Horizontal,
+    modifier: Modifier = Modifier,
+) {
+    val tempText = if (weatherSettings.useFahrenheit) "82°F" else "28°C"
+    val showDate = dateStyle != DateWidgetStyle.HIDDEN
+    val showWeather = weatherSettings.enabled
+
+    when (style) {
+        CombinedHeroStyle.SEPARATE -> Unit
+
+        CombinedHeroStyle.UNIFIED_GLASS_HUB -> {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                modifier = modifier
+                    .background(Color.White.copy(alpha = 0.12f), RoundedCornerShape(8.dp))
+                    .border(0.75.dp, Color.White.copy(alpha = 0.26f), RoundedCornerShape(8.dp))
+                    .padding(horizontal = 8.dp, vertical = 5.dp)
+            ) {
+                Column {
+                    Text(timeSample, color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                    if (showDate) Text(dateSample, color = Color.White.copy(alpha = 0.68f), fontSize = 6.5.sp, maxLines = 1)
+                }
+                if (showWeather) {
+                    Box(Modifier.width(0.75.dp).height(18.dp).background(Color.White.copy(alpha = 0.22f)))
+                    Column {
+                        Text(tempText, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                        Text("Clear · ${weatherSettings.cityName}", color = Color.White.copy(alpha = 0.68f), fontSize = 6.sp, maxLines = 1)
+                    }
+                }
+            }
+        }
+
+        CombinedHeroStyle.EDITORIAL_HORIZON -> {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                modifier = modifier
+            ) {
+                Text(timeSample, color = Color.White, fontSize = 15.sp, fontWeight = FontWeight.Thin, maxLines = 1)
+                if (showDate || showWeather) {
+                    Box(Modifier.width(1.5.dp).height(16.dp).background(accentColor, CircleShape))
+                    Column {
+                        if (showDate) Text(dateSample, color = Color.White, fontSize = 7.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                        if (showWeather) Text("$tempText · Clear", color = Color.White.copy(alpha = 0.72f), fontSize = 6.5.sp, maxLines = 1)
+                    }
+                }
+            }
+        }
+
+        CombinedHeroStyle.BENTO_DUO -> {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                modifier = modifier
+            ) {
+                Column(
+                    modifier = Modifier
+                        .background(Color.White.copy(alpha = 0.12f), RoundedCornerShape(7.dp))
+                        .border(0.75.dp, Color.White.copy(alpha = 0.24f), RoundedCornerShape(7.dp))
+                        .padding(horizontal = 7.dp, vertical = 4.dp)
+                ) {
+                    Text(timeSample, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                    if (showDate) Text(dateSample, color = Color.White.copy(alpha = 0.68f), fontSize = 6.sp, maxLines = 1)
+                }
+                if (showWeather) {
+                    Column(
+                        modifier = Modifier
+                            .background(Color.White.copy(alpha = 0.12f), RoundedCornerShape(7.dp))
+                            .border(0.75.dp, Color.White.copy(alpha = 0.24f), RoundedCornerShape(7.dp))
+                            .padding(horizontal = 7.dp, vertical = 4.dp)
+                    ) {
+                        Text(tempText, color = Color.White, fontSize = 9.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                        Text("Clear · Feels 30°", color = Color.White.copy(alpha = 0.68f), fontSize = 6.sp, maxLines = 1)
+                    }
+                }
+            }
+        }
+
+        CombinedHeroStyle.CAPSULE_RIBBON -> {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(5.dp),
+                modifier = modifier
+                    .background(Color.White.copy(alpha = 0.12f), CircleShape)
+                    .border(0.75.dp, Color.White.copy(alpha = 0.26f), CircleShape)
+                    .padding(horizontal = 8.dp, vertical = 3.dp)
+            ) {
+                Text(timeSample, color = Color.White, fontSize = 8.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                if (showDate) {
+                    Text("|", color = Color.White.copy(alpha = 0.28f), fontSize = 7.5.sp)
+                    Text(dateSample, color = Color.White.copy(alpha = 0.72f), fontSize = 7.sp, maxLines = 1)
+                }
+                if (showWeather) {
+                    Text("|", color = Color.White.copy(alpha = 0.28f), fontSize = 7.5.sp)
+                    Text("$tempText · Clear", color = Color.White, fontSize = 7.sp, maxLines = 1)
+                }
+            }
+        }
+
+        CombinedHeroStyle.ZEN_MONOLITH -> {
+            Column(
+                horizontalAlignment = horizontalAlignment,
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+                modifier = modifier
+            ) {
+                Text(timeSample, color = TVColors.ZenWarmIvory, fontSize = 15.sp, fontWeight = FontWeight.ExtraLight, maxLines = 1)
+                Box(Modifier.width(12.dp).height(1.dp).background(TVColors.ZenSoftSage, CircleShape))
+                if (showDate) Text(dateSample, color = TVColors.ZenMutedText, fontSize = 6.5.sp, maxLines = 1)
+                if (showWeather) {
+                    Box(
+                        modifier = Modifier
+                            .background(TVColors.ZenWarmStone.copy(alpha = 0.78f), CircleShape)
+                            .border(0.6.dp, TVColors.ZenWarmIvory.copy(alpha = 0.18f), CircleShape)
+                            .padding(horizontal = 6.dp, vertical = 2.dp)
+                    ) {
+                        Text("$tempText · Clear · ${weatherSettings.cityName}", color = TVColors.ZenWarmIvory, fontSize = 6.sp, maxLines = 1)
+                    }
+                }
+            }
+        }
+
+        CombinedHeroStyle.FORECAST_PANORAMA -> {
+            Column(
+                verticalArrangement = Arrangement.spacedBy(4.dp),
+                modifier = modifier
+                    .background(Color.White.copy(alpha = 0.12f), RoundedCornerShape(8.dp))
+                    .border(0.75.dp, Color.White.copy(alpha = 0.26f), RoundedCornerShape(8.dp))
+                    .padding(horizontal = 8.dp, vertical = 5.dp)
+            ) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                    verticalAlignment = Alignment.Top
+                ) {
+                    Column {
+                        Text(timeSample, color = Color.White, fontSize = 10.sp, fontWeight = FontWeight.Medium, maxLines = 1)
+                        if (showDate) Text(dateSample, color = Color.White.copy(alpha = 0.68f), fontSize = 6.sp, maxLines = 1)
+                    }
+                    if (showWeather) {
+                        Column(horizontalAlignment = Alignment.End) {
+                            Text(tempText, color = Color.White, fontSize = 9.5.sp, fontWeight = FontWeight.SemiBold, maxLines = 1)
+                            Text("Clear · ${weatherSettings.cityName}", color = Color.White.copy(alpha = 0.68f), fontSize = 5.5.sp, maxLines = 1)
+                        }
+                    }
+                }
+                if (showWeather) {
+                    Box(Modifier.width(108.dp).height(0.75.dp).background(Color.White.copy(alpha = 0.14f)))
+                    Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text("15:00 29°", color = Color.White.copy(alpha = 0.80f), fontSize = 5.5.sp)
+                        Text("18:00 26°", color = Color.White.copy(alpha = 0.80f), fontSize = 5.5.sp)
+                        Text("Humidity 68%", color = accentColor, fontSize = 5.5.sp)
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
 private fun PreviewWeatherWidget(
     weatherSettings: WeatherSettings,
     accentColor: Color,
@@ -791,7 +992,7 @@ private fun PreviewWeatherWidget(
     val tempText = if (weatherSettings.useFahrenheit) "82°F" else "28°C"
     val surfaceMod = when (weatherSettings.widgetStyle) {
         WeatherWidgetStyle.MINIMAL_TEXT -> Modifier
-        WeatherWidgetStyle.GLASS_CARD -> Modifier
+        WeatherWidgetStyle.GLASS_CARD, WeatherWidgetStyle.HOURLY_FORECAST -> Modifier
             .background(Color.White.copy(alpha = 0.14f), RoundedCornerShape(6.dp))
             .border(0.75.dp, Color.White.copy(alpha = 0.28f), RoundedCornerShape(6.dp))
             .padding(horizontal = 6.dp, vertical = 3.dp)
@@ -804,6 +1005,38 @@ private fun PreviewWeatherWidget(
             .background(Color.White.copy(alpha = 0.14f), CircleShape)
             .border(0.75.dp, Color.White.copy(alpha = 0.26f), CircleShape)
             .padding(horizontal = 5.dp, vertical = 2.dp)
+    }
+
+    if (weatherSettings.widgetStyle == WeatherWidgetStyle.HOURLY_FORECAST) {
+        Column(
+            verticalArrangement = Arrangement.spacedBy(2.dp),
+            modifier = modifier.then(surfaceMod)
+        ) {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp)
+            ) {
+                Icon(
+                    imageVector = Icons.Default.WbSunny,
+                    contentDescription = null,
+                    tint = accentColor.copy(alpha = 0.95f),
+                    modifier = Modifier.size(8.dp)
+                )
+                Text(
+                    text = "$tempText · Clear",
+                    color = Color.White,
+                    fontSize = 7.sp,
+                    fontWeight = FontWeight.SemiBold,
+                    maxLines = 1
+                )
+            }
+            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+                Text("15:00 29°", color = Color.White.copy(alpha = 0.72f), fontSize = 5.5.sp)
+                Text("18:00 26°", color = Color.White.copy(alpha = 0.72f), fontSize = 5.5.sp)
+                Text("21:00 25°", color = Color.White.copy(alpha = 0.72f), fontSize = 5.5.sp)
+            }
+        }
+        return
     }
 
     Row(
@@ -853,7 +1086,7 @@ private fun PreviewWeatherWidget(
             }
             WeatherWidgetStyle.DETAILED_BAR -> {
                 Text(
-                    text = "$tempText | Clear · ${weatherSettings.cityName}",
+                    text = "$tempText | Clear · H 31° L 24°",
                     color = Color.White.copy(alpha = 0.92f),
                     fontSize = 6.5.sp,
                     fontWeight = FontWeight.Medium,
@@ -862,7 +1095,8 @@ private fun PreviewWeatherWidget(
                 )
             }
             WeatherWidgetStyle.MINIMAL_TEXT,
-            WeatherWidgetStyle.COMPACT_PILL -> {
+            WeatherWidgetStyle.COMPACT_PILL,
+            WeatherWidgetStyle.HOURLY_FORECAST -> {
                 Text(
                     text = "$tempText · Clear",
                     color = Color.White.copy(alpha = 0.92f),
@@ -885,6 +1119,42 @@ private fun PreviewClockWidget(
     accentColor: Color,
     modifier: Modifier = Modifier,
 ) {
+    if (clockStyle == ClockWidgetStyle.SPLIT_FLIP_TILES) {
+        val (hr, mn, mer) = remember(timeSample) { splitTimeForFlipTiles(timeSample) }
+        Column(verticalArrangement = Arrangement.spacedBy(2.dp), modifier = modifier) {
+            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .size(width = 16.dp, height = 18.dp)
+                        .background(Color.White.copy(alpha = 0.14f), RoundedCornerShape(4.dp))
+                        .border(0.75.dp, Color.White.copy(alpha = 0.28f), RoundedCornerShape(4.dp))
+                ) {
+                    Text(hr, color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
+                }
+                Text(":", color = accentColor, fontSize = 9.sp, fontWeight = FontWeight.Bold)
+                Box(
+                    contentAlignment = Alignment.Center,
+                    modifier = Modifier
+                        .size(width = 16.dp, height = 18.dp)
+                        .background(Color.White.copy(alpha = 0.14f), RoundedCornerShape(4.dp))
+                        .border(0.75.dp, Color.White.copy(alpha = 0.28f), RoundedCornerShape(4.dp))
+                ) {
+                    Text(mn, color = Color.White, fontSize = 9.sp, fontWeight = FontWeight.SemiBold)
+                }
+            }
+            if (dateStyle != DateWidgetStyle.HIDDEN) {
+                Text(
+                    text = if (mer.isNotEmpty()) "$dateSample · $mer" else dateSample,
+                    color = Color.White.copy(alpha = 0.72f),
+                    fontSize = 7.sp,
+                    maxLines = 1
+                )
+            }
+        }
+        return
+    }
+
     val bgModifier = when (clockStyle) {
         ClockWidgetStyle.GLASS_CARD -> Modifier
             .background(Color.White.copy(alpha = 0.12f), RoundedCornerShape(8.dp))
@@ -899,7 +1169,9 @@ private fun PreviewClockWidget(
         ClockWidgetStyle.MINIMAL,
         ClockWidgetStyle.BOLD_HERO,
         ClockWidgetStyle.AMBIENT_ACCENT,
-        ClockWidgetStyle.ZEN_SERENE -> Modifier
+        ClockWidgetStyle.ZEN_SERENE,
+        ClockWidgetStyle.INLINE_HORIZON,
+        ClockWidgetStyle.SPLIT_FLIP_TILES -> Modifier
     }
 
     val timeFontSize = when (clockStyle) {
@@ -935,7 +1207,10 @@ private fun PreviewClockWidget(
             )
         }
 
-        if (clockStyle == ClockWidgetStyle.COMPACT_PILL || dateStyle == DateWidgetStyle.INLINE) {
+        if (clockStyle == ClockWidgetStyle.COMPACT_PILL ||
+            clockStyle == ClockWidgetStyle.INLINE_HORIZON ||
+            dateStyle == DateWidgetStyle.INLINE
+        ) {
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(5.dp)
@@ -1296,4 +1571,6 @@ private fun WidgetOptionCardRow(
 }
 
 private fun formatPatternSample(pattern: String): String =
-    SimpleDateFormat(pattern, Locale.getDefault()).format(Date(1797150600000L))
+    normalizeTimeCase(
+        SimpleDateFormat(pattern, Locale.getDefault()).format(Date(1797150600000L))
+    )
